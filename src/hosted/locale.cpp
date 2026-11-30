@@ -502,6 +502,9 @@ locale::locale() noexcept {
 
 locale::locale(const locale& other) noexcept : __impl_(other.__impl_) { __retain(__impl_); }
 
+locale::locale(__ycxx::__detail::__locale_impl_tag, __ycxx::__detail::__locale_impl* __y_impl) noexcept
+    : __impl_(__y_impl) {}
+
 locale::locale(const char* __std_name) : __impl_(nullptr) {
   split_name __parts;
   if (!resolve_parts(__std_name, __parts))

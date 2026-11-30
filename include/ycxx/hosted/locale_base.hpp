@@ -88,7 +88,11 @@ private:
   template <class _Facet>
   friend bool has_facet(const locale&) noexcept;
 
-  locale(__ycxx::__detail::__locale_impl_tag, __ycxx::__detail::__locale_impl* __y_impl) noexcept : __impl_(__y_impl) {}
+  // Defined in the runtime (src/hosted/locale.cpp), the only caller: an inline definition would
+  // also be emitted by programs, and on arm64 Darwin GCC passes the empty tag in a register where
+  // Apple's convention omits it, so a GCC-built runtime calling a program's copy (the linker keeps
+  // the first weak definition) would read the wrong register for the impl.
+  locale(__ycxx::__detail::__locale_impl_tag, __ycxx::__detail::__locale_impl* __y_impl) noexcept;
   // A copy of other with f installed under index i (null f: a copy of other).
   locale(const locale& other, const facet* __f, const id& i);
   // The facet under index i, or null.

@@ -2,7 +2,8 @@
    (yrashk/ycxx site/assets/site.css, yrashk/libycxx site/assets/site.css): change it in one and
    copy it to the other. The site picks its accent with <html data-site="ycxx|libycxx">.
    Tokens, self-hosted fonts (Martian Mono, Instrument Sans: ../fonts/), the sidebar layout,
-   the home page's hero and stats, code, tables, light and dark (prefers-color-scheme), and the
+   the home page's hero and stats, code, tables, light and dark (the system's or the visitor's
+   pick, theme.js), and the
    narrow-screen layout. Site-specific components stay in their own stylesheets. */
 @font-face{font-family:"Martian Mono";font-style:normal;font-weight:100 800;font-stretch:75% 112.5%;font-display:swap;
   src:url(../fonts/martian-mono-latin-standard-normal.woff2) format("woff2-variations"),url(../fonts/martian-mono-latin-standard-normal.woff2) format("woff2");
@@ -24,16 +25,26 @@
   --radius:8px;
 }
 html[data-site="libycxx"]{--accent:#1d5fd1; --accent-soft:#eaf1fd}
+/* Dark: the system's setting, unless the visitor picked light; or picked dark (theme.js). */
 @media (prefers-color-scheme:dark){
-  :root{
+  :root:not([data-theme="light"]){
     --bg:#0d1116; --fg:#dce3ea; --muted:#9aa5b2; --faint:#7c8794; --rule:#1f2731; --surface:#131922; --side:#10151b;
     --accent:#ffa23a; --accent-soft:#2a1d0e; --on-accent:#0d1116;
     --done:#5b9dff; --partial:#f0b13c; --missing:#ff6b6b; --ok:#5fd08e;
     --code-bg:#131922; --code-k:#7fb0ff; --code-s:#8fd0a5; --code-c:#6c7783; --code-f:#dce3ea; --code-v:#d0a6f0;
     color-scheme:dark;
   }
-  html[data-site="libycxx"]{--accent:#6aa5ff; --accent-soft:#14233a}
+  html[data-site="libycxx"]:not([data-theme="light"]){--accent:#6aa5ff; --accent-soft:#14233a}
 }
+:root[data-theme="dark"]{
+    --bg:#0d1116; --fg:#dce3ea; --muted:#9aa5b2; --faint:#7c8794; --rule:#1f2731; --surface:#131922; --side:#10151b;
+    --accent:#ffa23a; --accent-soft:#2a1d0e; --on-accent:#0d1116;
+    --done:#5b9dff; --partial:#f0b13c; --missing:#ff6b6b; --ok:#5fd08e;
+    --code-bg:#131922; --code-k:#7fb0ff; --code-s:#8fd0a5; --code-c:#6c7783; --code-f:#dce3ea; --code-v:#d0a6f0;
+    color-scheme:dark;
+}
+html[data-site="libycxx"][data-theme="dark"]{--accent:#6aa5ff; --accent-soft:#14233a}
+:root[data-theme="light"]{color-scheme:light}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--fg);font:16.5px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
@@ -64,6 +75,14 @@ img{max-width:100%}
 .toc .sub{list-style:none;margin:2px 0 6px 30px;padding:0;font-size:13.5px;border-left:1px solid var(--rule)}
 .toc .sub a{padding:4px 10px;border-left:0;border-radius:0 6px 6px 0}
 .side-foot{margin-top:auto;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+/* The theme picker (theme.js): system, light, dark. */
+.theme-pick{display:inline-flex;align-self:flex-start;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:var(--bg)}
+.theme-pick button{display:grid;place-items:center;width:30px;height:24px;padding:0;border:0;border-radius:999px;background:none;color:var(--faint);cursor:pointer}
+.theme-pick button:hover{color:var(--fg)}
+.theme-pick button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.theme-pick svg{width:14px;height:14px;display:block}
+.side-foot .theme-pick{margin-bottom:6px}
+.mobile-bar .theme-pick{margin-left:auto}
 .side-foot a{color:var(--muted)}
 .side-foot a:hover{color:var(--fg)}
 /* the call for agents in the sidebar (ycxx.org/contribute/) */

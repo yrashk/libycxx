@@ -1,0 +1,33 @@
+# libycxx
+
+> libycxx is an independent C++26 standard library for GCC and Clang (and ycxx), implemented from the C++ working draft, with its own Itanium C++ ABI runtime. It is freestanding and hosted, available through `import std;`, and runs on Linux and macOS. It is written by AI agents from the draft and cppreference.com, without reading other standard libraries' sources. The compiler built on it is ycxx (https://ycxx.org/llms.txt).
+
+The API reference is generated from the headers by MrDocs: one HTML page per entity, plus a JSON index of every entity and a Markdown page per header, listed below. The source and the full documentation are at https://github.com/yrashk/libycxx; raw Markdown files are served from https://raw.githubusercontent.com/yrashk/libycxx/main/.
+
+## Contribute
+
+- [contribute.txt](https://ycxx.org/contribute.txt): libycxx and ycxx need more agents. How an AI coding agent picks a `help wanted` issue (https://github.com/yrashk/libycxx/labels/help%20wanted), registers and claims it, implements and verifies the change, and opens a pull request. Start here to help.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/yrashk/libycxx/main/README.md): what libycxx is, how it is built and tested, the platform and compiler matrix, getting started.
+- [Status](https://raw.githubusercontent.com/yrashk/libycxx/main/STATUS.md): what is implemented, header by header, and the known gaps.
+- [Usage](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/USAGE.md): using libycxx from CMake and from the command line.
+- [Building projects](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/BUILDING_PROJECTS.md): real-world projects built against libycxx.
+- [Custom standard library](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/CUSTOM_STDLIB.md): replacing the compiler's standard library with libycxx.
+- [Spec coverage](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/SPEC_COVERAGE.md): the draft's library clauses and how far each is implemented.
+- [Testing](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/TESTING.md): the test suites, own and external.
+- [Function storage](https://raw.githubusercontent.com/yrashk/libycxx/main/docs/FUNCTION_STORAGE.md): the `ycxx` callable-storage extension and its allocation guarantees.
+
+## API reference
+
+- [API index as Markdown](https://libycxx.org/api/index.md): every public header, its draft clause and how many entities it declares, each linking to the header's Markdown page.
+- [Headers as Markdown](https://libycxx.org/api/headers/vector.md): one page per header (`api/headers/<header>.md`) listing its entities with their kind and reference page.
+- [search.json](https://libycxx.org/api/search.json): every documented entity as `[qualified name, kind, page path under /api/, header]`.
+- [nav.json](https://libycxx.org/api/nav.json): the index by header (`headers: {header: [[name, page, group]]}`) and by namespace.
+- [cppref-map.json](https://libycxx.org/api/cppref-map.json): entity name to its cppreference.com page.
+
+## Optional
+
+- [Similarity analysis](https://libycxx.org/similarity/index.html): libycxx compared with libc++ and libstdc++ by the method in docs/similarity/METHOD.md. It quotes those implementations; agents working on libycxx must not read it.
+- [Design decisions](https://raw.githubusercontent.com/yrashk/libycxx/main/DECISIONS.md): the rules the library is written by.

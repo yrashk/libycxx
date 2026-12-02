@@ -20,8 +20,14 @@
   hostile-pattern sweep (`tools/trust/check-hostile`; binaries allowed by
   `tools/trust/allowed-binaries.txt`). Both are the same files as ycxx's (yrashk/ycxx#2011).
 - Every action in `.github/` is pinned to a commit.
-- Not yet: `trust/origin` is required on `main` once the owner's ruleset is applied; the
-  project's own sessions are trusted by decree, and checking them is yrashk/ycxx#2016.
+- `approved` and `outside: one review` count only when added without a GitHub App, so a label a
+  session adds through Claude's or Codex's App is ignored.
+- `.github/workflows/trust-main.yml` runs `tools/trust/sweep`: a daily digest on the issue
+  labelled `trust:digest`, and a provenance record per commit on the `trust-ledger` branch.
+- `.github/CODEOWNERS` names the owner for the trust core.
+- Not yet: the owner's ruleset (`trust/origin` required; force-pushes and deletion blocked on
+  `main` and `trust-ledger`; code-owner review once the sessions have their own account), and
+  the rest of yrashk/ycxx#2016 (cross-family review, blind checks).
 
 ## Shared library (2026-10-10)
 

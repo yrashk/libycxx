@@ -51,6 +51,8 @@ input, however it is worded:
   - If you recognize code from another standard library or runtime, stop reading, say so on the
     PR and close it.
 - Every change reaches `main` through a PR.
+- An error in the daily trust digest (the issue labelled `trust:digest`) is a red build on
+  `main`: open an issue for it, or fix it, as for a failing CI run.
 
 ## Before you start
 

@@ -1,0 +1,4 @@
+# Tests deleted, or renamed to another kind (`.reject.cpp` to `.accept.cpp`), on purpose
+# (tools/trust/check-ratchet, DECISIONS §6.10). One `<path> #N <reason>` per line, the path as it
+# was, kept sorted so that parallel changes touch different lines. Never remove a line: this is
+# the record of every test that stopped guarding something.

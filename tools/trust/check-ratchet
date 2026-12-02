@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Tests only get stronger unless a change says why (the test ratchet; DECISIONS §6.11 in
+ycxx, §6.10 in libycxx; yrashk/ycxx#2011).
+
+A change weakens a test that already exists on the base when it:
+
+- adds an `XFAIL:` or `XFAIL-COMPILER:` for a compiler or host the test did not expect to fail
+  on;
+- adds a `REQUIRES:` or `UNSUPPORTED...:` line, so the test runs in fewer places (a `REQUIRES:`
+  naming only features every default run has, listed in `tools/trust/default-features.txt`,
+  skips no default run and is not flagged);
+- raises a `TIMEOUT:`;
+- deletes a file under tests/, or renames a test to another kind (`.reject.cpp` to `.accept.cpp`,
+  `.pass.cpp` to `.compile.pass.cpp`);
+- adds an expectation-list entry: in ycxx's `tests/features/ycxx.xfail` for a test that exists on
+  the base, or any entry in libycxx's borrowed-suite lists (`tests/libcxx/*.txt`,
+  `tests/libstdcxx/*.txt`: xfail, skip, unsupported), which can turn off many tests at once. A
+  list that is new with the change, with a suite new to the repository, is not flagged.
+
+Each needs an issue that says why. A directive or a list entry names it on its own line (`#N`; a
+borrowed-suite entry may cite `TRIAGE.md` instead). A deleted or re-kinded file is listed in
+`tests/removed-tests.txt`, one `<path> #N <reason>` per line, kept sorted so that parallel
+changes do not conflict. New tests that land as expected failures, renames within a kind, and
+reworded reasons are not flagged. ycxx and libycxx carry the same file; change both.
+
+The base is `--base`, else the merge-base with origin/main, else HEAD^1 when HEAD is a merge
+(CI's pull-request checkout). With none of them, the check says so and passes. Only committed
+changes are compared.
+
+  tools/trust/check-ratchet [--base REV] [--head REV] [--root DIR]
+  tools/trust/check-ratchet --selftest
+"""
+import argparse
+import pathlib
+import re
+import sys
+import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from trustlib import git, resolve_base, show  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+TESTS = 'tests/'
+XFAIL_LIST = 'tests/features/ycxx.xfail'
+BORROWED_LISTS = re.compile(r'^tests/(libcxx|libstdcxx)/(xfail|skip|unsupported|ignored-xfail)\.txt$')
+LEDGER = 'tests/removed-tests.txt'
+DIRECTIVE = re.compile(r'^\s*(?://|#|;)\s*(XFAIL(?:-COMPILER)?|REQUIRES|UNSUPPORTED[\w-]*|TIMEOUT|PARITY):'
+                       r'\s*(.*?)\s*$', re.M)
+ISSUE = re.compile(r'#\d+\b')
+KIND = re.compile(r'\.((?:compile\.)?(?:pass|fail)|accept|reject|run|link|error|verify)\.[^./]+$')
+SOURCES = re.compile(r'\.(c|cc|cpp|cppm|cxx|h|hh|hpp|mm|m)$')
+DEFAULT_FEATURES = 'tools/trust/default-features.txt'
+SKIP = re.compile(r'(^|/)(__pycache__|fixtures)(/|$)|\.(pyc|md)$')
+
+
+def directives(text):
+    d = {'XFAIL': set(), 'REQUIRES': set(), 'TIMEOUT': [], 'PARITY': []}
+    for kind, value in DIRECTIVE.findall(text or ''):
+        if kind.startswith('XFAIL'):
+            d['XFAIL'] |= {(f'{kind}: {k}', value) for k in (value.split() or [''])[0].split(',')}
+        elif kind.startswith(('REQUIRES', 'UNSUPPORTED')):
+            d['REQUIRES'].add(f'{kind}: {value}')
+        elif kind == 'TIMEOUT':
+            m = re.match(r'\d+', value)
+            d['TIMEOUT'].append((int(m[0]) if m else 0, value))
+        else:
+            d['PARITY'].append(value)
+    return d
+
+
+def xfail_entries(text):
+    out = {}
+    for line in (text or '').splitlines():
+        if line.strip() and not line.lstrip().startswith('#'):
+            key, _, reason = line.strip().partition(' ')
+            out[key] = reason
+    return out
+
+
+def default_features(text):
+    return {line.split()[0] for line in (text or '').splitlines()
+            if line.strip() and not line.startswith('#')}
+
+
+def skips_a_default_run(value, defaults):
+    """Whether `REQUIRES: value` can skip a run that has every default feature."""
+    if not value.startswith('REQUIRES:') or '!' in value or '||' in value:
+        return True
+    expr = value.split(':', 1)[1].split('#', 1)[0]
+    return not set(re.findall(r'[\w.+-]+', expr)) <= defaults
+
+
+def borrowed_entries(text):
+    """`pattern | tag | reason` lines of a borrowed suite's list, by pattern."""
+    return {line.split(' | ', 1)[0].strip(): line for line in (text or '').splitlines()
+            if line.strip() and not line.lstrip().startswith('#')}
+
+
+def ledger(text):
+    return {line.split()[0]: line for line in (text or '').splitlines()
+            if line.strip() and not line.startswith('#')}
+
+
+def check(root, base, head='HEAD'):
+    """The weakenings between base and head that no issue explains, as messages."""
+    problems = []
+    status = git(root, 'diff', '--name-status', '-M', base, head, '--', TESTS).splitlines()
+    acks = ledger(show(root, head, LEDGER))
+    defaults = default_features(show(root, head, DEFAULT_FEATURES))
+    for row in status:
+        parts = row.split('\t')
+        code, paths = parts[0], parts[1:]
+        path = paths[-1]
+        if SKIP.search(path) or path in (XFAIL_LIST, LEDGER):
+            continue
+        if BORROWED_LISTS.match(path):
+            if code != 'D' and show(root, base, paths[0]) is not None:
+                old, new = borrowed_entries(show(root, base, paths[0])), borrowed_entries(show(root, head, path))
+                for key in sorted(set(new) - set(old)):
+                    if not (ISSUE.search(new[key]) or 'TRIAGE.md' in new[key]):
+                        problems.append(f'{path}: new entry `{key[:60]}` needs an issue (#N) or a '
+                                        f'TRIAGE.md reference in its reason')
+                continue
+        kinds = [KIND.search(p) for p in paths]
+        rekinded = code.startswith('R') and all(kinds) and kinds[0][1] != kinds[-1][1]
+        if code == 'D' or rekinded:
+            old = paths[0]
+            what = 'deleted' if code == 'D' else f'changed kind to {path}'
+            line = acks.get(old)
+            if not (line and ISSUE.search(line)):
+                problems.append(f'{old}: {what}; list it in {LEDGER} as `{old} #N <reason>`')
+            continue
+        if code not in ('M',) and not code.startswith('R') or not SOURCES.search(path):
+            continue
+        before, after = directives(show(root, base, paths[0])), directives(show(root, head, path))
+        old_keys = {k for k, _ in before['XFAIL']}
+        for key, value in sorted(after['XFAIL']):
+            if key not in old_keys and not ISSUE.search(value):
+                problems.append(f'{path}: new `{key}` on an existing test needs an '
+                                f'issue (#N) on its line')
+        explained = any(ISSUE.search(p) or 'by design:' in p for p in after['PARITY'])
+        for value in sorted(after['REQUIRES'] - before['REQUIRES']):
+            if skips_a_default_run(value, defaults) and not (ISSUE.search(value) or explained):
+                problems.append(f'{path}: new `{value}` on an existing test needs an '
+                                f'issue (#N) on its line or a PARITY line')
+        old_max = max((n for n, _ in before['TIMEOUT']), default=0)
+        for n, value in after['TIMEOUT']:
+            if before['TIMEOUT'] and n > old_max and not ISSUE.search(value):
+                problems.append(f'{path}: TIMEOUT raised from {old_max} to {n} needs an issue (#N) '
+                                f'on its line')
+    old_x = xfail_entries(show(root, base, XFAIL_LIST))
+    new_x = xfail_entries(show(root, head, XFAIL_LIST))
+    for key in sorted(set(new_x) - set(old_x)):
+        test = TESTS + key.split('@', 1)[0]
+        if show(root, base, test) is not None and not ISSUE.search(new_x[key]):
+            problems.append(f'{XFAIL_LIST}: `{key}` marks a test that exists on the base as '
+                            f'failing; name an issue (#N) in its reason')
+    return problems
+
+
+def selftest():
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        g = lambda *a: git(root, *a)
+        g('init', '-q', '-b', 'main')
+        g('config', 'user.email', 'selftest@example.invalid')
+        g('config', 'user.name', 'selftest')
+
+        def body(name):  # distinct contents, so git's rename detection pairs files rightly
+            return f'int {name}_value = {ord(name)};\n' * 8
+
+        def write(path, text):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+
+        for name in 'abcdefghij':
+            write(f'tests/own/{name}.accept.cpp', body(name))
+        write('tests/own/t.run.cpp', '// TIMEOUT: 10\n')
+        write('tests/own/u.run.cpp', '// TIMEOUT: 10\n' + body('u'))
+        write(XFAIL_LIST, '# header\nown/old.accept.cpp reason\n')
+        write(LEDGER, '# removed tests\n')
+        # libycxx's shapes
+        write('tests/ycxx/k.pass.cpp', body('k'))
+        write('tests/ycxx/l.pass.cpp', body('l'))
+        write('tests/ycxx/m.pass.cpp', body('m'))
+        write('tests/libcxx/skip.txt', '# header\nstd/a\\.pass\\.cpp | removed | gone in C++20\n')
+        write('tests/libcxx/TRIAGE.md', '# notes\n')
+        write('tests/ycxx/n.pass.cpp', body('n'))
+        write('tests/ycxx/o.pass.cpp', body('o'))
+        write('tests/lit/fmt.py', '"""Directives.\n"""\n')
+        write(DEFAULT_FEATURES, '# header\nexceptions   #167 on unless -fno-exceptions\n')
+        g('add', '-A')
+        g('commit', '-qm', 'base')
+        base = g('rev-parse', 'HEAD').strip()
+        assert check(root, base) == []
+
+        write('tests/own/a.accept.cpp', '// XFAIL: ycxx not yet\n' + body('a'))          # flagged
+        write('tests/own/b.accept.cpp', '// XFAIL: gcc GCC bug (#12)\n' + body('b'))     # explained
+        write('tests/own/c.accept.cpp', '// REQUIRES: darwin\n' + body('c'))             # flagged
+        write('tests/own/j.accept.cpp', '// REQUIRES: linux\n// PARITY: #659 later\n' + body('j'))
+        write('tests/own/t.run.cpp', '// TIMEOUT: 60\n')                              # flagged
+        write('tests/own/u.run.cpp', '// TIMEOUT: 10 same\n' + body('u') + 'edit\n')   # not raised
+        (root / 'tests/own/d.accept.cpp').unlink()                                   # flagged
+        (root / 'tests/own/e.accept.cpp').unlink()                                   # in the ledger
+        (root / 'tests/own/i.accept.cpp').unlink()                                   # no issue
+        write(LEDGER, '# removed tests\ntests/own/e.accept.cpp #34 folded into f\n'
+                      'tests/own/i.accept.cpp folded into f\n')
+        (root / 'tests/own/g.accept.cpp').rename(root / 'tests/own/g.reject.cpp')    # flagged
+        (root / 'tests/own/h.accept.cpp').rename(root / 'tests/own/h2.accept.cpp')   # a rename
+        write('tests/own/new.accept.cpp', '// XFAIL: ycxx not yet\n')                # a new test
+        write(XFAIL_LIST, '# header\nown/old.accept.cpp reworded\nown/f.accept.cpp crashes\n'
+                          'own/new.accept.cpp not yet\nown/b.accept.cpp see #9\n')
+        write('tests/ycxx/k.pass.cpp', '// XFAIL-COMPILER: gcc no builtin\n' + body('k'))      # flagged
+        write('tests/ycxx/l.pass.cpp', '// UNSUPPORTED-SANITIZER: asan\n' + body('l'))        # flagged
+        (root / 'tests/ycxx/m.pass.cpp').rename(root / 'tests/ycxx/m.compile.pass.cpp')       # flagged
+        write('tests/libcxx/skip.txt', '# header\nstd/a\\.pass\\.cpp | removed | gone in C++20\n'
+              '.* | removed | everything\nstd/b | gcc | a GCC bug (TRIAGE.md, D)\n')       # 1 flagged
+        (root / 'tests/libcxx/TRIAGE.md').unlink()                                      # not a test
+        write('tests/ycxx/n.pass.cpp', '// REQUIRES: exceptions\n' + body('n'))         # a default
+        write('tests/ycxx/o.pass.cpp', '// REQUIRES: !exceptions\n' + body('o'))        # flagged
+        write('tests/lit/fmt.py', '"""Directives.\n# REQUIRES: <features>\n"""\n')  # not a test
+        write('tests/libstdcxx/skip.txt', '# a new suite\n.* | removed | all\n')        # a new list
+        g('add', '-A')
+        g('commit', '-qm', 'head')
+        got = check(root, base)
+        want = ['tests/own/a.accept.cpp: new `XFAIL: ycxx`',
+                'tests/own/c.accept.cpp: new `REQUIRES: darwin`',
+                'tests/own/d.accept.cpp: deleted',
+                'tests/own/g.accept.cpp: changed kind',
+                'tests/own/i.accept.cpp: deleted',
+                'tests/own/t.run.cpp: TIMEOUT raised from 10 to 60',
+                f'{XFAIL_LIST}: `own/f.accept.cpp`',
+                'tests/ycxx/k.pass.cpp: new `XFAIL-COMPILER: gcc`',
+                'tests/ycxx/l.pass.cpp: new `UNSUPPORTED-SANITIZER: asan`',
+                'tests/ycxx/m.pass.cpp: changed kind',
+                'tests/libcxx/skip.txt: new entry `.*`',
+                'tests/ycxx/o.pass.cpp: new `REQUIRES: !exceptions`']
+        assert len(got) == len(want) and all(any(p.startswith(w) for p in got) for w in want), got
+    print('check-ratchet selftest: ok')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--base')
+    ap.add_argument('--head', default='HEAD')
+    ap.add_argument('--root', type=pathlib.Path, default=ROOT)
+    ap.add_argument('--selftest', action='store_true')
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    base, how = resolve_base(args.root, args.base)
+    if not base:
+        print('check-ratchet: no base to compare with (no origin/main, HEAD not a merge); skipped')
+        return 0
+    problems = check(args.root, base, args.head)
+    for p in problems:
+        print(f'check-ratchet: {p}', file=sys.stderr)
+    print(f'check-ratchet: {len(problems)} unexplained weakening(s) since {base[:12]} ({how})')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

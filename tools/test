@@ -311,7 +311,11 @@ for stage in $stages; do
       # (docs/similarity/METHOD.md, "Leak check"); the hashed vocabulary is committed.
       step "similarity files free of other implementations' code" policy-similarity-leak uv run --script tools/similarity/leakcheck --quick || :
       # The trust tools' self-tests (DECISIONS §6.10): the thread printer fences untrusted text.
-      step "trust tools' self-tests" policy-trust uv run --no-project --python ">=3.11" python tools/trust/gh-thread --selftest || :
+      step "trust tools' self-tests" policy-trust sh -c 'for t in gh-thread check-ratchet check-hostile; do uv run --no-project --python ">=3.11" python tools/trust/$t --selftest || exit 1; done' || :
+      # Tests only get stronger unless an issue says why; nothing a change adds hides code or a
+      # built program (DECISIONS §6.10).
+      step "test ratchet" policy-ratchet uv run --no-project --python ">=3.11" python tools/trust/check-ratchet || :
+      step "hostile-pattern sweep" policy-hostile uv run --no-project --python ">=3.11" python tools/trust/check-hostile || :
       ;;
     build)
       for c in $compilers; do

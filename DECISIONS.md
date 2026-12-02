@@ -1075,6 +1075,23 @@ stops at the `#error`.
       untrusted entries fenced, and the claims that count; `.github/workflows/trust.yml` labels
       outside issues and PRs `external` and fails the `trust/origin` check on an outside PR.
       ycxx carries the same two files.
+    - **Mechanical checks apply to every change, the project's own included,** in `tools/test
+      policy` (the same files as ycxx's, DECISIONS §6.11 there):
+      - the test ratchet (`tools/trust/check-ratchet`) fails when a test that exists on the base
+        gains an `XFAIL:`, `XFAIL-COMPILER:`, `REQUIRES:` or `UNSUPPORTED...:` line, or is
+        deleted or re-kinded, or a borrowed suite's xfail, skip or unsupported list gains an
+        entry, unless an issue says why: `#N` on the line (a borrowed-list entry may cite
+        `TRIAGE.md`), or a `<path> #N <reason>` line in `tests/removed-tests.txt`. A
+        `REQUIRES:` naming only the features of `tools/trust/default-features.txt`, which every
+        default run has, is not flagged;
+      - the hostile-pattern sweep (`tools/trust/check-hostile`) fails on invisible or
+        bidirectional characters, a binary outside `tools/trust/allowed-binaries.txt`, an
+        executable that is not a script, and an action not pinned to a commit hash, and warns
+        when a file in `include/` or `src/` starts using the network, processes, the
+        environment or the clock, or a rule file gains a new host or talk of credentials.
+
+      Over the 121 merges before them they would have stopped 25, all from the library's first
+      week (4–10 October), when the borrowed suites' lists were written; none since.
     - *Reason:* a comment reading "Claimed by …" makes a session back off whoever wrote it, and
       every session reads the rule files as instructions, so one planted line would steer all
       later work.

@@ -204,7 +204,7 @@ class Archive:
             rev = f' (revision <a href="https://en.cppreference.com/mwiki/index.php?oldid={oldid}" target="_blank" rel="noopener">{oldid}</a>)' if oldid else ''
             root = '../' * (depth + 1)
             page = f'''<!doctype html>
-<html lang="en">
+<html lang="en" data-site="libycxx">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

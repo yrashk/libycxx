@@ -763,6 +763,15 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
         path = out / 'headers' / f'{h}.html'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(clean_visible(fill(text, depth, h)), encoding='utf-8')
+        # The same page as Markdown, for agents (site/llms.txt).
+        md = [f'# <{h}>', '', f'- Include: `#include <{h}>`' + ('' if extension else ' or `import std;`')]
+        if sec:
+            md.append(f'- Draft: [{sec}](https://eel.is/c++draft/{sec})')
+        if extension:
+            md.append('- A libycxx extension; not part of the C++ standard.')
+        md += ['', f'{len(items)} entities at namespace scope:', '']
+        md += [f'- [`{display_q(pg.q)}`](https://libycxx.org/api/{pg.rel}): {pg.label}' for pg in sorted(items, key=lambda p: p.q.lower())]
+        (out / 'headers' / f'{h}.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
 
     # The index: headers grouped as the draft's clauses group them, and the namespaces.
     groups = collections.OrderedDict()
@@ -789,6 +798,13 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
     body.append('</ul></section></article>')
     text = set_title(head, 'Index') + '\n'.join(body) + tail
     (out / 'index.html').write_text(fill(text, 0, ''), encoding='utf-8')
+    md = ['# libycxx API reference', '',
+          f'Every entity the `std` module exports, plus the public `ycxx` extensions: {len(public)} headers, '
+          f'{len(top):,} entities at namespace scope. Draft revision {draft.get("revision", "")[:10]}. '
+          'Each header links to its own Markdown page; every entity is in https://libycxx.org/api/search.json.', '',
+          '| Header | Draft | Entities |', '|---|---|---:|']
+    md += [f'| [<{h}>](https://libycxx.org/api/headers/{h}.md) | {syn.get(h, "")} | {len(by_header.get(h, []))} |' for h in sorted(public)]
+    (out / 'index.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
 
     # Global-namespace page of MrDocs (its index.html) moves aside.
     g = next((pg for pg in pages if pg.rel == 'index.html'), None)

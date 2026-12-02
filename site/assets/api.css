@@ -63,7 +63,7 @@
 
 .ref-head{margin-bottom:8px}
 .ref-head .label{margin-bottom:12px}
-.ref-name{font:700 clamp(30px,3.6vw,42px)/1.12 var(--sans);letter-spacing:-.02em;margin:0 0 22px;overflow-wrap:anywhere}
+.ref-name{font:700 clamp(24px,3vw,36px)/1.15 var(--display);font-stretch:104%;letter-spacing:-.035em;margin:0 0 22px;overflow-wrap:anywhere}
 .ref-name .ref-scope{color:var(--faint);font-weight:500}
 .ref-index .ref-name{font-size:clamp(30px,3.4vw,40px)}
 .ref-facts{margin:0 0 8px;border:1px solid var(--rule);border-radius:10px;padding:2px 20px;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;background:var(--bg)}
@@ -78,7 +78,7 @@
 .lede{margin-top:-6px}
 
 .ref-sec{padding-top:40px}
-.ref-sec>h2{display:flex;align-items:baseline;gap:10px;font:700 22px/1.25 var(--sans);letter-spacing:-.015em;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.ref-sec>h2{display:flex;align-items:baseline;gap:10px;font:700 19px/1.25 var(--display);letter-spacing:-.03em;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--rule)}
 .ref-sec>h2 .count{font:600 12px/1 var(--mono);color:var(--accent)}
 
 /* synopsis */

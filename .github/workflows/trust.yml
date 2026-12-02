@@ -1,18 +1,20 @@
-# The trust boundary (DECISIONS §6.10, #167; yrashk/ycxx#2011): issues, comments, reviews and
-# PRs by accounts not in .github/trusted-principals are labelled `external`, and a PR by such an
-# account fails the `trust/origin` check and gets a note on the clean-room intake. ycxx carries
-# the same workflow; change both.
+# The trust boundary (DECISIONS §6.10, #167; yrashk/ycxx#2011): tools/trust/intake labels what
+# accounts outside .github/trusted-principals open, puts a new outside issue under
+# `status:needs-approval`, and runs `trust/origin` on every PR: the project's own pass, and an
+# outside PR passes, labelled with its review tier, only when it cites an approved issue, leaves
+# the protected paths alone and signs off its commits. ycxx carries the same workflow; change
+# both.
 #
-# Hardening: no job checks out any code, so a PR's own files never run here. The trusted list is
-# read from the default branch through the API, so a branch cannot widen it for itself, and
-# pull_request_target runs this file as it is on the default branch, so a PR cannot rewrite its
-# own check. Event fields reach the shell only through `env:`, never by `${{ }}` inside a script,
-# so a crafted title or comment cannot inject commands.
+# Hardening: the jobs check out the default branch's tools/trust/ and trusted list only, never a
+# PR's files, so a PR's own code never runs here; pull_request_target runs this file as it is on
+# the default branch, so a PR cannot rewrite its own check. Event fields reach the tool only
+# through `env:`, never by `${{ }}` inside a script, so a crafted title or comment cannot inject
+# commands.
 name: trust
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
   issues:
     types: [opened]
   issue_comment:
@@ -35,41 +37,23 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Is the PR's author trusted, and its branch in this repository?
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools/trust
+            .github/trusted-principals
+          sparse-checkout-cone-mode: false
+
+      - name: Intake of the PR (tools/trust/intake pr)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           NUMBER: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          set -euo pipefail
-          # An API failure stops here with an error; it never makes a trusted author untrusted.
-          list=$(gh api "repos/$REPO/contents/.github/trusted-principals?ref=$DEFAULT_BRANCH" --jq .content | base64 -d)
-          trusted() {
-            printf '%s\n' "$list" | sed 's/#.*//; s/[[:space:]]//g' | tr 'A-Z' 'a-z' |
-              grep -Fxq -- "$(printf %s "$1" | tr 'A-Z' 'a-z')"
-          }
-          if trusted "$AUTHOR" && [ "$HEAD_REPO" = "$REPO" ]; then
-            echo "trusted: $AUTHOR, branch in $REPO"
-            exit 0
-          fi
-          echo "::error::PR #$NUMBER is by $AUTHOR from ${HEAD_REPO:-a deleted repository}; outside PRs are not merged (DECISIONS §6.10)"
-          gh api "repos/$REPO/labels" -f name=external -f color=d93f0b \
-            -f description='By an account outside .github/trusted-principals (DECISIONS §6.10)' >/dev/null 2>&1 || true
-          gh api "repos/$REPO/issues/$NUMBER/labels" -f 'labels[]=external' >/dev/null
-          marker='<!-- trust-intake -->'
-          if ! gh api "repos/$REPO/issues/$NUMBER/comments?per_page=100" --jq '.[].body' | grep -Fq "$marker"; then
-            gh api "repos/$REPO/issues/$NUMBER/comments" -F body=@- >/dev/null <<EOF
-          $marker
-          Thank you. This project does not merge pull requests from accounts outside its own
-          (DECISIONS §6.10). A project session will read this one and open an issue describing the
-          behaviour it addresses, crediting you, and the change is then written from that issue.
-          CI does not run on outside pull requests. This one is closed once its issue exists.
-          EOF
-          fi
-          exit 1
+        run: python3 tools/trust/intake pr --repo "$REPO" --number "$NUMBER" --author "$AUTHOR" --head-repo "$HEAD_REPO"
 
   label:
     name: trust/label
@@ -81,22 +65,20 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Label the thread `external` if its new entry is by an untrusted account
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools/trust
+            .github/trusted-principals
+          sparse-checkout-cone-mode: false
+
+      - name: Intake of the issue, comment or review (tools/trust/intake issue|comment)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          KIND: ${{ github.event_name == 'issues' && 'issue' || 'comment' }}
           AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          list=$(gh api "repos/$REPO/contents/.github/trusted-principals?ref=$DEFAULT_BRANCH" --jq .content | base64 -d)
-          if printf '%s\n' "$list" | sed 's/#.*//; s/[[:space:]]//g' | tr 'A-Z' 'a-z' |
-               grep -Fxq -- "$(printf %s "$AUTHOR" | tr 'A-Z' 'a-z')"; then
-            echo "trusted: $AUTHOR"
-            exit 0
-          fi
-          echo "untrusted: $AUTHOR on #$NUMBER"
-          gh api "repos/$REPO/labels" -f name=external -f color=d93f0b \
-            -f description='By an account outside .github/trusted-principals (DECISIONS §6.10)' >/dev/null 2>&1 || true
-          gh api "repos/$REPO/issues/$NUMBER/labels" -f 'labels[]=external' >/dev/null
+        run: python3 tools/trust/intake "$KIND" --repo "$REPO" --number "$NUMBER" --author "$AUTHOR"

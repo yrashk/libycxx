@@ -1,0 +1,19 @@
+# Paths an outside PR may not touch (tools/trust/intake, DECISIONS §6.10): the trust core, the
+# rule files every session reads, the checks that judge a change, the provenance tools, and the
+# pure tests only the independent test author writes (§6.4). One regular expression per line,
+# searched in each changed path; `#` starts a comment.
+^\.github/
+^tools/trust/
+^tools/test$
+^tools/check
+^tools/ci/
+^tools/run-conformance$
+^tools/similarity/
+^docs/similarity/
+^tests/ycxx/
+^tests/ycxxlit/
+^tests/[^/]+/lit\.cfg\.py$
+^tests/(libcxx|libstdcxx)/[^/]+\.txt$
+^tests/removed-tests\.txt$
+^(AGENTS|CLAUDE|DECISIONS|CONTRIBUTING)\.md$
+^docs/LESSONS\.md$

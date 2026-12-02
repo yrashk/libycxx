@@ -1114,6 +1114,26 @@ stops at the `#error`.
 
       Over the 121 merges before them they would have stopped 25, all from the library's first
       week (4–10 October), when the borrowed suites' lists were written; none since.
+    - **Owner-only labels are checked, not only promised** (yrashk/ycxx#2016). The sessions post
+      through GitHub Apps (`claude`, `chatgpt-codex-connector`), and GitHub records the App on
+      each label event. `tools/trust/intake` counts `approved` or `outside: one review` only when
+      its latest `labeled` event came from a trusted account without an App. A session using a
+      plain token would pass until the sessions have their own account.
+    - **After merge** (`.github/workflows/trust-main.yml`, `tools/trust/sweep`, the same files as
+      ycxx's):
+      - a daily digest, a comment on the issue labelled `trust:digest`, runs the hostile-pattern
+        sweep and the ratchet on each commit that reached `main`. It also checks for merge
+        commits that change a file only one side of the merge touched, commits without a PR,
+        and owner-only labels added through an App. Any of these fails the run. It lists the
+        commits that changed the rule files, the trust tools or `.github/`, and outside
+        activity;
+      - a provenance ledger: on every push to `main`, CI stores one record per commit (the PR,
+        its reviews and their families, its checks and `trust/origin`, the Apps behind its
+        events, and its commits' authors and sign-offs) on the `trust-ledger` branch, which the
+        owner's ruleset keeps append-only.
+    - **The trust core has a code owner,** the owner (`.github/CODEOWNERS`): the trusted list,
+      the two trust workflows and `tools/trust/`. The owner's review becomes required when the
+      ruleset asks for code-owner review, once the sessions have their own account.
     - *Reason:* a comment reading "Claimed by …" makes a session back off whoever wrote it, and
       every session reads the rule files as instructions, so one planted line would steer all
       later work.

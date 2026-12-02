@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""After-merge checks and the provenance ledger (DECISIONS §6.11 in ycxx, §6.10 in libycxx;
+yrashk/ycxx#2016). `.github/workflows/trust-main.yml` runs it from the default branch.
+
+`sweep digest` reads what reached the default branch in a window (`--hours`, default 26, so
+daily runs overlap, starting no earlier than the commit that added this tool) and writes a
+Markdown digest:
+- errors, which fail the run: for each commit on the branch's first-parent line, what
+  `tools/trust/check-hostile` and `check-ratchet` fail on between it and its first parent; a
+  merge commit that changes a file only one side of the merge touched (or neither), which no
+  conflict explains; a commit that reached the branch without a PR; an `approved` or
+  `outside: one review` label added through a GitHub App or by an untrusted account;
+- for a reader, not failing: check-hostile's warnings, and the commits that changed the rule
+  files, the trust tools or `.github/`;
+- outside activity: issues and PRs labelled `external` that changed in the window.
+With `--post` it adds the digest as a comment on the open issue labelled `trust:digest`,
+creating the label and the issue when there is none.
+
+`sweep ledger --before SHA --after SHA` prints one JSON record per commit a push added to the
+default branch's first-parent line: its PR (number, author, head, branches, merger, times,
+labels), the reviews with their commits and reviewer families, the check runs on the PR's head
+with `trust/origin`'s conclusion, the GitHub Apps of the PR's label and merge events, and its
+commits' authors and sign-offs. The workflow stores each record on the `trust-ledger` branch,
+which the owner's ruleset keeps append-only.
+
+ycxx and libycxx carry the same file; change both.
+
+  tools/trust/sweep digest [--repo OWNER/REPO] [--hours N] [--ref REF] [--post]
+  tools/trust/sweep ledger --repo OWNER/REPO --before SHA --after SHA
+  tools/trust/sweep --selftest
+"""
+import argparse
+import datetime
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+from trustlib import git  # noqa: E402
+
+WATCHED = re.compile(r'^(AGENTS|CLAUDE|DECISIONS|CONTRIBUTING)\.md$|^docs/LESSONS\.md$|^\.github/|^tools/trust/')
+REVIEWER = re.compile(r'^\s*Reviewer:\s*([\w.-]+)', re.I)
+SIGNOFF = re.compile(r'^Signed-off-by: ', re.M)
+DIGEST_LABEL = 'trust:digest'
+
+
+def load(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace('-', '_'), str(HERE / name))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def gh(*args):
+    p = subprocess.run(['gh', 'api', *args], capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f'gh api {" ".join(args)}: {p.stderr.strip()}')
+    return json.loads(p.stdout) if p.stdout.strip() else None
+
+
+def pages(path, limit=1000):
+    out, page = [], 1
+    while len(out) < limit:
+        batch = gh(f'{path}{"&" if "?" in path else "?"}per_page=100&page={page}')
+        out += batch
+        if len(batch) < 100:
+            break
+        page += 1
+    return out
+
+
+def parents(root, sha):
+    return git(root, 'rev-list', '--parents', '-n1', sha).split()[1:]
+
+
+def merge_only_changes(root, merge):
+    """Files a merge commit changes beyond both parents in which at most one side of the merge
+    changed the file: no conflict explains such a change."""
+    ps = parents(root, merge)
+    if len(ps) != 2:
+        return []
+    files = [f for f in git(root, 'diff-tree', '--cc', '--name-only', '--no-commit-id', merge).splitlines() if f]
+    if not files:
+        return []
+    base = (git(root, 'merge-base', ps[0], ps[1], check=False) or '').strip()
+    odd = []
+    for f in files:
+        touched = [bool(git(root, 'diff', '--name-only', base, p, '--', f).strip()) if base else True
+                   for p in ps]
+        if not all(touched):
+            odd.append(f)
+    return odd
+
+
+def owner_label_violations(events, trusted, since):
+    """Owner-only label events since `since` made through an App or by an untrusted account."""
+    intake = load('intake')
+    out = []
+    for e in events:
+        name = (e.get('label') or {}).get('name')
+        if name not in intake.OWNER_LABELS or e.get('event') not in ('labeled', 'unlabeled'):
+            continue
+        if (e.get('created_at') or '') < since:
+            continue
+        app = (e.get('performed_via_github_app') or {}).get('slug')
+        actor = ((e.get('actor') or {}).get('login') or '')
+        if app or actor.lower() not in trusted:
+            number = (e.get('issue') or {}).get('number')
+            out.append(f'#{number}: `{name}` {e["event"]} by {actor}' + (f' via {app}' if app else ''))
+    return out
+
+
+def first_parent_commits(root, ref, since):
+    return git(root, 'log', '--first-parent', f'--since={since}', '--format=%H', ref).split()
+
+
+def check_commits(root, commits):
+    """(errors, warnings, watched) for each first-parent commit against its first parent."""
+    hostile, ratchet = load('check-hostile'), load('check-ratchet')
+    errors, warnings, watched = [], [], []
+    for c in commits:
+        ps = parents(root, c)
+        if not ps:
+            continue
+        short = c[:10]
+        fails, warns = hostile.check(root, ps[0], c)
+        errors += [f'{short}: {f}' for f in fails]
+        warnings += [f'{short}: {w}' for w in warns]
+        errors += [f'{short}: {p}' for p in ratchet.check(root, ps[0], c)]
+        for m in git(root, 'rev-list', '--merges', f'{ps[0]}..{c}').split():
+            for f in merge_only_changes(root, m):
+                errors.append(f'{short}: merge {m[:10]} changes `{f}`, which only one side of it '
+                              f'touched: no conflict explains it')
+        files = git(root, 'diff', '--name-only', ps[0], c).splitlines()
+        hit = [f for f in files if WATCHED.search(f)]
+        if hit:
+            subject = git(root, 'log', '-1', '--format=%s', c).strip()
+            watched.append(f'{short} {subject[:80]}: {", ".join(hit[:6])}' + (' …' if len(hit) > 6 else ''))
+    return errors, warnings, watched
+
+
+def render(repo, since, commits, errors, warnings, watched, outside):
+    lines = [f'## Trust digest for {repo}, since {since}', '',
+             f'{len(commits)} commit(s) reached the default branch. '
+             f'{len(errors)} error(s), {len(warnings)} warning(s).', '']
+
+    def section(title, items, empty):
+        lines.append(f'### {title}')
+        lines.extend([f'- {i}' for i in items] or [f'- {empty}'])
+        lines.append('')
+    section('Errors', errors, 'none')
+    section('Warnings (for a reader)', warnings, 'none')
+    section('Changes to the rule files, the trust tools or .github/', watched, 'none')
+    section('Outside activity', outside, 'none')
+    return '\n'.join(lines)
+
+
+def digest(args, trusted):
+    root = ROOT
+    since = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(hours=args.hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    # Nothing before the sweep itself reached the branch is judged by rules it did not have.
+    born = (git(root, 'log', '--diff-filter=A', '--format=%cI', args.ref, '--', 'tools/trust/sweep',
+                check=False) or '').split()
+    if born:
+        start = datetime.datetime.fromisoformat(born[-1]).astimezone(datetime.timezone.utc)
+        since = max(since, start.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    commits = first_parent_commits(root, args.ref, since)
+    errors, warnings, watched = check_commits(root, commits)
+    for c in commits:
+        if len(parents(root, c)) == 1:
+            try:
+                prs = [p for p in gh(f'repos/{args.repo}/commits/{c}/pulls') if p.get('merged_at')]
+            except RuntimeError as e:
+                warnings.append(f'{c[:10]}: could not look up its PR ({str(e)[-80:]})')
+                continue
+            if not prs:
+                errors.append(f'{c[:10]}: reached the default branch without a PR')
+    events = pages(f'repos/{args.repo}/issues/events', limit=500)
+    errors += owner_label_violations(events, trusted, since)
+    # Numbers, kinds, authors and states only: an outside title is untrusted text.
+    outside = [f'#{i["number"]} {"PR" if "pull_request" in i else "issue"} by '
+               f'{i["user"]["login"]}, {i["state"]}'
+               for i in pages(f'repos/{args.repo}/issues?labels=external&state=all&since={since}', 200)]
+    text = render(args.repo, since, commits, errors, warnings, watched, outside)
+    print(text)
+    if args.post:
+        post(args.repo, text)
+    return 1 if errors else 0
+
+
+def post(repo, text):
+    subprocess.run(['gh', 'api', f'repos/{repo}/labels', '-f', f'name={DIGEST_LABEL}', '-f',
+                    'color=5319e7', '-f', 'description=The daily trust digest (tools/trust/sweep)'],
+                   capture_output=True)
+    found = gh(f'repos/{repo}/issues?labels={DIGEST_LABEL}&state=open&per_page=1')
+    if found:
+        number = found[0]['number']
+    else:
+        number = gh(f'repos/{repo}/issues', '-f', 'title=Trust digest', '-f',
+                    'body=The daily digest of tools/trust/sweep (DECISIONS, the trust boundary): what '
+                    'reached the default branch, what the after-merge checks found, and outside '
+                    'activity. One comment per run.', '-f', f'labels[]={DIGEST_LABEL}')['number']
+    gh(f'repos/{repo}/issues/{number}/comments', '-f', f'body={text}')
+
+
+def ledger_record(pr, reviews, checks, events, commits):
+    """One ledger record from the GitHub API's PR, reviews, check runs, issue events and commits."""
+    head = pr['head']['sha']
+    return {
+        'pr': pr['number'], 'title': pr['title'], 'author': pr['user']['login'],
+        'head': head, 'head_ref': pr['head']['ref'], 'head_repo': (pr['head'].get('repo') or {}).get('full_name'),
+        'base': pr['base']['ref'], 'merge_commit': pr.get('merge_commit_sha'),
+        'merged_by': (pr.get('merged_by') or {}).get('login'), 'created_at': pr['created_at'],
+        'merged_at': pr.get('merged_at'), 'labels': sorted(l['name'] for l in pr.get('labels', [])),
+        'reviews': [{'by': r['user']['login'], 'state': r['state'], 'on_head': r.get('commit_id') == head,
+                     'family': (lambda m: m[1].lower() if m else None)(REVIEWER.match(r.get('body') or ''))}
+                    for r in reviews],
+        'checks': {c['name']: c.get('conclusion') for c in checks},
+        'trust_origin': next((c.get('conclusion') for c in checks if c['name'] == 'trust/origin'), None),
+        'apps': sorted({f'{e["event"]}:{(e.get("performed_via_github_app") or {}).get("slug")}'
+                        for e in events if e.get('event') in ('labeled', 'merged', 'closed', 'reopened')}),
+        'commits': [{'sha': c['sha'], 'author': c['commit']['author']['email'],
+                     'committer': c['commit']['committer']['email'],
+                     'signed_off': bool(SIGNOFF.search(c['commit']['message']))} for c in commits],
+    }
+
+
+def ledger(args):
+    shas = git(ROOT, 'rev-list', '--first-parent', '--reverse', f'{args.before}..{args.after}').split() \
+        if args.before.strip('0') else [args.after]
+    for sha in shas:
+        prs = [p for p in gh(f'repos/{args.repo}/commits/{sha}/pulls') if p.get('merged_at')]
+        if not prs:
+            print(json.dumps({'commit': sha, 'pr': None, 'note': 'no merged PR'}))
+            continue
+        n = prs[0]['number']
+        pr = gh(f'repos/{args.repo}/pulls/{n}')
+        record = ledger_record(
+            pr, pages(f'repos/{args.repo}/pulls/{n}/reviews'),
+            gh(f'repos/{args.repo}/commits/{pr["head"]["sha"]}/check-runs?per_page=100')['check_runs'],
+            pages(f'repos/{args.repo}/issues/{n}/events'), pages(f'repos/{args.repo}/pulls/{n}/commits'))
+        print(json.dumps({'commit': sha, **record}, sort_keys=True))
+    return 0
+
+
+def selftest():
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        g = lambda *a, **k: git(root, *a, **k)
+        g('init', '-q', '-b', 'main')
+        g('config', 'user.email', 'selftest@example.invalid')
+        g('config', 'user.name', 'selftest')
+        w = lambda f, t: (root / f).write_text(t)
+        for f in 'abcd':
+            w(f, f'{f}\n')
+        g('add', '-A'); g('commit', '-qm', 'base')
+        g('checkout', '-qb', 'one'); w('a', 'a1\n'); w('d', 'd-one\n'); g('commit', '-qam', 'one')
+        g('checkout', '-q', 'main'); w('b', 'b1\n'); w('d', 'd-main\n'); g('commit', '-qam', 'main')
+        # A merge whose only own change is the conflict it resolves (d): not flagged.
+        g('merge', '-q', 'one', '-m', 'merge one', check=False)
+        w('d', 'd-both\n'); g('add', 'd'); g('commit', '-qm', 'merge one')
+        clean = g('rev-parse', 'HEAD').strip()
+        assert merge_only_changes(root, clean) == [], merge_only_changes(root, clean)
+        # A merge that also changes c, which neither side touched: flagged.
+        g('checkout', '-qb', 'two'); w('a', 'a2\n'); g('commit', '-qam', 'two')
+        g('checkout', '-q', 'main'); w('b', 'b2\n'); g('commit', '-qam', 'main 2')
+        g('merge', '-q', '--no-commit', 'two', check=False)
+        w('c', 'c-hidden\n'); g('add', 'c'); g('commit', '-qm', 'merge two')
+        evil = g('rev-parse', 'HEAD').strip()
+        assert merge_only_changes(root, evil) == ['c'], merge_only_changes(root, evil)
+    ev = lambda kind, name, who='yrashk', app=None, at='2026-12-02T10:00:00Z': {
+        'event': kind, 'label': {'name': name}, 'actor': {'login': who}, 'created_at': at,
+        'issue': {'number': 7}, 'performed_via_github_app': {'slug': app} if app else None}
+    found = owner_label_violations([ev('labeled', 'approved'), ev('labeled', 'approved', app='claude'),
+                                    ev('unlabeled', 'outside: one review', who='mallory'),
+                                    ev('labeled', 'help wanted', app='claude'),
+                                    ev('labeled', 'approved', app='claude', at='2026-12-01T00:00:00Z')],
+                                   {'yrashk'}, '2026-12-02T00:00:00Z')
+    assert found == ['#7: `approved` labeled by yrashk via claude',
+                     '#7: `outside: one review` unlabeled by mallory'], found
+    pr = {'number': 5, 'title': 't', 'user': {'login': 'mallory'}, 'head': {'sha': 'h', 'ref': 'f',
+          'repo': {'full_name': 'mallory/r'}}, 'base': {'ref': 'main'}, 'merge_commit_sha': 'm',
+          'merged_by': {'login': 'yrashk'}, 'created_at': '1', 'merged_at': '2',
+          'labels': [{'name': 'intake:one-review'}]}
+    rec = ledger_record(pr, [{'user': {'login': 'yrashk'}, 'state': 'APPROVED', 'commit_id': 'h',
+                              'body': 'Reviewer: Codex\nok'},
+                             {'user': {'login': 'yrashk'}, 'state': 'APPROVED', 'commit_id': 'old',
+                              'body': 'no family line'}],
+                        [{'name': 'trust/origin', 'conclusion': 'success'}],
+                        [{'event': 'merged', 'performed_via_github_app': {'slug': 'claude'}}],
+                        [{'sha': 'c1', 'commit': {'author': {'email': 'm@x'}, 'committer': {'email': 'm@x'},
+                                                  'message': 'x\n\nSigned-off-by: M <m@x>'}}])
+    assert rec['reviews'] == [{'by': 'yrashk', 'state': 'APPROVED', 'on_head': True, 'family': 'codex'},
+                              {'by': 'yrashk', 'state': 'APPROVED', 'on_head': False, 'family': None}], rec
+    assert rec['trust_origin'] == 'success' and rec['apps'] == ['merged:claude'], rec
+    assert rec['commits'][0]['signed_off'] and rec['head_repo'] == 'mallory/r', rec
+    text = render('o/r', 'x', ['a'], ['e1'], [], [], [])
+    assert '1 error(s)' in text and '- e1' in text and '- none' in text, text
+    print('sweep selftest: ok')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('kind', nargs='?', choices=('digest', 'ledger'))
+    ap.add_argument('--repo')
+    ap.add_argument('--hours', type=float, default=26)
+    ap.add_argument('--ref', default='HEAD')
+    ap.add_argument('--post', action='store_true')
+    ap.add_argument('--before', default='')
+    ap.add_argument('--after', default='')
+    ap.add_argument('--selftest', action='store_true')
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    if not args.kind:
+        ap.error('digest or ledger')
+    args.repo = args.repo or load('gh-thread').origin_repo()
+    if args.kind == 'ledger':
+        if not args.after:
+            ap.error('ledger needs --after')
+        return ledger(args)
+    trusted = {line.split('#', 1)[0].strip().lower()
+               for line in (ROOT / '.github' / 'trusted-principals').read_text().splitlines()} - {''}
+    return digest(args, trusted)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

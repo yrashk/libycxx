@@ -9,7 +9,8 @@ from a PR's.
 - `intake pr`: a PR by a trusted account from a branch of this repository passes. An outside PR
   passes, labelled with its tier, when it cites an open issue that a trusted account opened or
   the owner marked `approved`, touches none of the paths in tools/trust/protected-paths.txt, and
-  every commit carries a `Signed-off-by:` line. The tier is `intake:one-review` when a cited
+  every commit carries a `Signed-off-by:` line. `approved` and `outside: one review` count only
+  when the owner added them (owner_applied). The tier is `intake:one-review` when a cited
   approved issue is labelled `outside: one review`, else `intake:full-review`. (`help wanted` is
   the sessions' informal marker and sets no tier.) One note on the PR says
   the outcome and is updated on each run.
@@ -30,6 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MARKER = '<!-- trust-intake -->'
 FAST = 'outside: one review'   # the owner's label for a one-review fast track
+OWNER_LABELS = ('approved', FAST)
 SIGNOFF = re.compile(r'^Signed-off-by: .+ <[^>]+@[^>]+>\s*$', re.M)
 LABELS = {
     'external': ('d93f0b', 'By an account outside .github/trusted-principals'),
@@ -52,6 +54,22 @@ def cited_issues(body, repo):
     rx = re.compile(r'(?:(?<![\w/#])#|\b' + owner_repo + r'#|https://github\.com/' + owner_repo
                     + r'/issues/)(\d{1,6})\b')
     return sorted({int(n) for n in rx.findall(body or '')})
+
+
+def owner_applied(events, trusted):
+    """The owner's labels (OWNER_LABELS) whose latest `labeled` event was made by a trusted
+    account without a GitHub App. The project's sessions post through apps (claude,
+    chatgpt-codex-connector), so a label they add does not count; the owner's own, from the web
+    or the CLI, does. Until the sessions have their own account (#2016) a session using a plain
+    token would still pass."""
+    last = {}
+    for e in events:
+        name = (e.get('label') or {}).get('name')
+        if name in OWNER_LABELS and e.get('event') in ('labeled', 'unlabeled'):
+            last[name] = e
+    return {name for name, e in last.items()
+            if e['event'] == 'labeled' and not e.get('performed_via_github_app')
+            and ((e.get('actor') or {}).get('login') or '').lower() in trusted}
 
 
 def decide_pr(trusted_author, same_repo, files, commit_messages, issues, protected):
@@ -158,9 +176,16 @@ def run(args, trusted, protected):
             i = gh(f'repos/{args.repo}/issues/{n}')
         except RuntimeError:
             continue
+        labels = [l['name'] for l in i['labels']]
+        if any(l in OWNER_LABELS for l in labels):
+            mine = owner_applied(pages(f'repos/{args.repo}/issues/{n}/events'), trusted)
+            dropped = [l for l in labels if l in OWNER_LABELS and l not in mine]
+            if dropped:
+                print(f'::warning::#{n}: {", ".join(dropped)} not added by the owner; not counted')
+            labels = [l for l in labels if l not in dropped]
         issues.append({'number': n, 'state': i['state'], 'pr': 'pull_request' in i,
                        'trusted': ((i.get('user') or {}).get('login') or '').lower() in trusted,
-                       'labels': [l['name'] for l in i['labels']]})
+                       'labels': labels})
     passes, tier, reasons = decide_pr(author_ok, same_repo, files, messages, issues, protected)
     label(args.repo, args.number, ['external'] + ([tier] if passes else []))
     note(args.repo, args.number, pr_note(passes, tier, reasons))
@@ -196,6 +221,19 @@ def selftest():
     assert not p and len(why) == 2 and 'tests/own/x.cpp' in why[0] and '1 of 1' in why[1], why
     assert decide_pr(False, False, ['a'], [], [issue(8, trusted=True)], prot)[0] is False
     assert 'not yet eligible' in pr_note(False, None, ['x']) and MARKER in ISSUE_NOTE
+    ev = lambda kind, name, who='yrashk', app=None: {
+        'event': kind, 'label': {'name': name}, 'actor': {'login': who},
+        'performed_via_github_app': {'slug': app} if app else None}
+    trusted = {'yrashk'}
+    assert owner_applied([ev('labeled', 'approved'), ev('labeled', FAST)], trusted) == {'approved', FAST}
+    # Through an app (a session), by an untrusted account, or removed since: not the owner's.
+    assert owner_applied([ev('labeled', 'approved', app='claude')], trusted) == set()
+    assert owner_applied([ev('labeled', 'approved', who='mallory')], trusted) == set()
+    assert owner_applied([ev('labeled', 'approved'), ev('unlabeled', 'approved')], trusted) == set()
+    # The latest event decides: re-added by a session after the owner's removal does not count.
+    assert owner_applied([ev('labeled', FAST), ev('unlabeled', FAST),
+                          ev('labeled', FAST, app='chatgpt-codex-connector')], trusted) == set()
+    assert owner_applied([ev('labeled', 'help wanted', app='claude')], trusted) == set()
     for name in ('protected-paths.txt',):
         assert all(re.compile(p) for p in read_list(HERE / name))
     print('intake selftest: ok')

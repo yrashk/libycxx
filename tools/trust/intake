@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""The intake of outside issues and PRs (DECISIONS §6.11 in ycxx, §6.10 in libycxx;
+yrashk/ycxx#2011). `.github/workflows/trust.yml` runs it from the default branch's copy, never
+from a PR's.
+
+- `intake issue`: an issue an untrusted account opens is labelled `external` and
+  `status:needs-approval`, with a note that it waits for the owner's approval.
+- `intake comment`: a thread an untrusted account comments or reviews on is labelled `external`.
+- `intake pr`: a PR by a trusted account from a branch of this repository passes. An outside PR
+  passes, labelled with its tier, when it cites an open issue that a trusted account opened or
+  the owner marked `approved`, touches none of the paths in tools/trust/protected-paths.txt, and
+  every commit carries a `Signed-off-by:` line. The tier is `intake:one-review` when a cited
+  approved issue is labelled `outside: one review`, else `intake:full-review`. (`help wanted` is
+  the sessions' informal marker and sets no tier.) One note on the PR says
+  the outcome and is updated on each run.
+
+ycxx and libycxx carry the same file; change both. Their protected-paths.txt differ.
+
+  tools/trust/intake pr|issue|comment --repo OWNER/REPO --number N --author LOGIN [--head-repo R]
+  tools/trust/intake --selftest
+"""
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+MARKER = '<!-- trust-intake -->'
+FAST = 'outside: one review'   # the owner's label for a one-review fast track
+SIGNOFF = re.compile(r'^Signed-off-by: .+ <[^>]+@[^>]+>\s*$', re.M)
+LABELS = {
+    'external': ('d93f0b', 'By an account outside .github/trusted-principals'),
+    'status:needs-approval': ('fbca04', 'An outside issue waiting for the owner'),
+    'approved': ('0e8a16', 'Approved by the owner for work (only the owner adds it)'),
+    'outside: one review': ('008672', 'Outside PRs for it need one review (only the owner adds it)'),
+    'intake:one-review': ('c5def5', 'Outside PR for an `outside: one review` issue: one review'),
+    'intake:full-review': ('c5def5', 'Outside PR for another issue: two reviews and a security reading'),
+}
+
+
+def read_list(path):
+    return [line.split('#', 1)[0].strip() for line in path.read_text().splitlines()
+            if line.split('#', 1)[0].strip()]
+
+
+def cited_issues(body, repo):
+    """Issue numbers a PR's description cites in this repository."""
+    owner_repo = re.escape(repo)
+    rx = re.compile(r'(?:(?<![\w/#])#|\b' + owner_repo + r'#|https://github\.com/' + owner_repo
+                    + r'/issues/)(\d{1,6})\b')
+    return sorted({int(n) for n in rx.findall(body or '')})
+
+
+def decide_pr(trusted_author, same_repo, files, commit_messages, issues, protected):
+    """(passes, tier, reasons). `issues` are the cited issues as dicts with number, state, pr,
+    trusted (its author), labels."""
+    if trusted_author and same_repo:
+        return True, None, ['by a trusted account from a branch of this repository']
+    reasons = []
+    hit = sorted({f for f in files for rx in protected if rx.search(f)})
+    if hit:
+        reasons.append('touches protected paths (tools/trust/protected-paths.txt): ' + ', '.join(hit[:10])
+                       + (' …' if len(hit) > 10 else ''))
+    unsigned = [i for i, m in enumerate(commit_messages) if not SIGNOFF.search(m)]
+    if unsigned or not commit_messages:
+        reasons.append(f'{len(unsigned)} of {len(commit_messages)} commit(s) lack a `Signed-off-by:` line '
+                       '(CONTRIBUTING.md, "Origin")')
+    approved = [i for i in issues if i['state'] == 'open' and not i['pr']
+                and (i['trusted'] or 'approved' in i['labels'])]
+    if not approved:
+        cited = ', '.join(f'#{i["number"]}' for i in issues) or 'none'
+        reasons.append(f'cites no open issue that a trusted account opened or the owner approved '
+                       f'(cited: {cited})')
+    tier = None
+    if approved:
+        tier = 'intake:one-review' if any(FAST in i['labels'] for i in approved) \
+            else 'intake:full-review'
+    return not reasons, tier, reasons
+
+
+def pr_note(passes, tier, reasons):
+    if passes:
+        review = ('one independent review' if tier == 'intake:one-review' else
+                  'two independent reviews from different model families and a security reading')
+        return (f'{MARKER}\nThis pull request is eligible for review (`{tier}`): it needs {review}, '
+                'the mechanical checks and green CI before it merges (DECISIONS, the trust boundary; '
+                'CONTRIBUTING.md).')
+    return (f'{MARKER}\nThis pull request is not yet eligible for review:\n'
+            + ''.join(f'- {r}\n' for r in reasons)
+            + '\nCONTRIBUTING.md says how to contribute. Push or edit the description to check again.')
+
+
+ISSUE_NOTE = (f'{MARKER}\nThank you. This issue waits for the maintainer\'s approval '
+              '(`status:needs-approval`); until it is approved, no work starts on it '
+              '(CONTRIBUTING.md).')
+
+
+def gh(*args, data=None):
+    p = subprocess.run(['gh', 'api', *args], input=data, capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f'gh api {" ".join(args)}: {p.stderr.strip()}')
+    return json.loads(p.stdout) if p.stdout.strip() else None
+
+
+def pages(path):
+    out, page = [], 1
+    while True:
+        batch = gh(f'{path}{"&" if "?" in path else "?"}per_page=100&page={page}')
+        out += batch
+        if len(batch) < 100:
+            return out
+        page += 1
+
+
+def label(repo, number, names):
+    for name in names:
+        color, desc = LABELS[name]
+        subprocess.run(['gh', 'api', f'repos/{repo}/labels', '-f', f'name={name}', '-f',
+                        f'color={color}', '-f', f'description={desc}'], capture_output=True)
+    gh(f'repos/{repo}/issues/{number}/labels', *sum((['-f', f'labels[]={n}'] for n in names), []))
+
+
+def note(repo, number, body):
+    """Post the intake note, or update the one already there."""
+    mine = [c for c in pages(f'repos/{repo}/issues/{number}/comments') if MARKER in (c.get('body') or '')]
+    if mine:
+        if mine[0]['body'] != body:
+            gh('-X', 'PATCH', f'repos/{repo}/issues/comments/{mine[0]["id"]}', '-f', f'body={body}')
+    else:
+        gh(f'repos/{repo}/issues/{number}/comments', '-f', f'body={body}')
+
+
+def run(args, trusted, protected):
+    author_ok = args.author.lower() in trusted
+    if args.kind in ('issue', 'comment'):
+        if author_ok:
+            print(f'trusted: {args.author}')
+            return 0
+        names = ['external'] + (['status:needs-approval'] if args.kind == 'issue' else [])
+        label(args.repo, args.number, names)
+        if args.kind == 'issue':
+            note(args.repo, args.number, ISSUE_NOTE)
+        print(f'untrusted: {args.author} on #{args.number}: labelled {", ".join(names)}')
+        return 0
+    same_repo = args.head_repo == args.repo
+    if author_ok and same_repo:
+        print(f'trusted: {args.author}, branch in {args.repo}')
+        return 0
+    pr = gh(f'repos/{args.repo}/pulls/{args.number}')
+    files = [f['filename'] for f in pages(f'repos/{args.repo}/pulls/{args.number}/files')]
+    messages = [c['commit']['message'] for c in pages(f'repos/{args.repo}/pulls/{args.number}/commits')]
+    issues = []
+    for n in cited_issues(pr.get('body'), args.repo):
+        try:
+            i = gh(f'repos/{args.repo}/issues/{n}')
+        except RuntimeError:
+            continue
+        issues.append({'number': n, 'state': i['state'], 'pr': 'pull_request' in i,
+                       'trusted': ((i.get('user') or {}).get('login') or '').lower() in trusted,
+                       'labels': [l['name'] for l in i['labels']]})
+    passes, tier, reasons = decide_pr(author_ok, same_repo, files, messages, issues, protected)
+    label(args.repo, args.number, ['external'] + ([tier] if passes else []))
+    note(args.repo, args.number, pr_note(passes, tier, reasons))
+    for r in reasons:
+        print(f'::error::{r}')
+    print(f'{"eligible" if passes else "not eligible"}: PR #{args.number} by {args.author} ({tier or "no tier"})')
+    return 0 if passes else 1
+
+
+def selftest():
+    prot = [re.compile(p) for p in (r'^\.github/', r'^tools/trust/', r'^tests/own/')]
+    ok = ['Fix it\n\nSigned-off-by: A B <a@example.org>\n']
+    issue = lambda n, **kw: {'number': n, 'state': 'open', 'pr': False, 'trusted': False,
+                             'labels': [], **kw}
+    assert cited_issues('Fixes #12, see yrashk/ycxx#13 and https://github.com/yrashk/ycxx/issues/14 '
+                        'and other/repo#15 and x#16', 'yrashk/ycxx') == [12, 13, 14]
+    assert decide_pr(True, True, ['.github/x'], [], [], prot)[:2] == (True, None)  # the project's own
+    # A trusted login from a fork is an outside PR.
+    assert decide_pr(True, False, ['src/a.cpp'], ok, [], prot)[0] is False
+    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(1, labels=['approved', FAST])], prot)
+    assert (p, tier) == (True, 'intake:one-review'), why
+    # `help wanted` is informal: it sets no tier.
+    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(9, trusted=True, labels=['help wanted'])], prot)
+    assert (p, tier) == (True, 'intake:full-review'), why
+    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(2, trusted=True)], prot)
+    assert (p, tier) == (True, 'intake:full-review'), why
+    # Not approved, or closed, or a PR, or fast-tracked without approval: not eligible.
+    for i in (issue(3), issue(4, state='closed', trusted=True), issue(5, pr=True, trusted=True),
+              issue(6, labels=[FAST, 'status:needs-approval'])):
+        assert decide_pr(False, False, ['src/a.cpp'], ok, [i], prot)[0] is False, i
+    p, _, why = decide_pr(False, False, ['src/a.cpp', 'tests/own/x.cpp', '.github/workflows/ci.yml'],
+                          ['no sign-off'], [issue(7, trusted=True)], prot)
+    assert not p and len(why) == 2 and 'tests/own/x.cpp' in why[0] and '1 of 1' in why[1], why
+    assert decide_pr(False, False, ['a'], [], [issue(8, trusted=True)], prot)[0] is False
+    assert 'not yet eligible' in pr_note(False, None, ['x']) and MARKER in ISSUE_NOTE
+    for name in ('protected-paths.txt',):
+        assert all(re.compile(p) for p in read_list(HERE / name))
+    print('intake selftest: ok')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('kind', nargs='?', choices=('pr', 'issue', 'comment'))
+    ap.add_argument('--repo')
+    ap.add_argument('--number', type=int)
+    ap.add_argument('--author')
+    ap.add_argument('--head-repo', default='')
+    ap.add_argument('--selftest', action='store_true')
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    if not (args.kind and args.repo and args.number and args.author):
+        ap.error('kind, --repo, --number and --author are required')
+    trusted = {p.lower() for p in read_list(ROOT / '.github' / 'trusted-principals')}
+    protected = [re.compile(p) for p in read_list(HERE / 'protected-paths.txt')]
+    return run(args, trusted, protected)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

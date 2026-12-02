@@ -18,6 +18,11 @@ Claims are trusted comments that start with `Claimed by <session> (<branch>)` (A
 are listed oldest first; the first one is the claim that holds unless a later trusted comment
 hands it over. Each entry also shows the GitHub App it was posted through (`via`), when GitHub
 reports one.
+
+For a PR, the last lines give its intake tier (an `intake:*` label) and the model families of
+the trusted reviews that approve its current head commit, each named on the review's first line
+(`Reviewer: claude`): an outside PR in `intake:one-review` merges after one, one in
+`intake:full-review` after two families (DECISIONS, the trust boundary).
 """
 import argparse
 import base64
@@ -30,6 +35,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = '.github/trusted-principals'
+REVIEWER = re.compile(r'^\s*Reviewer:\s*([\w.-]+)', re.I)
 CLAIM = re.compile(r'^\s*Claimed by (?P<session>.+?) \((?P<branch>[^)\s]+)\)', re.M)
 
 
@@ -76,6 +82,7 @@ def fetch(repo, number):
     for e in entries:
         e['kind'] = 'comment'
     if 'pull_request' in issue:
+        issue['head_sha'] = gh(f'repos/{repo}/pulls/{number}')['head']['sha']
         for r in gh(f'repos/{repo}/pulls/{number}/reviews', paged=True):
             r['kind'] = f'review {r.get("state", "").lower()}'
             r['created_at'] = r.get('submitted_at') or ''
@@ -110,6 +117,18 @@ def analyse(thread, trusted):
     return items, claims, ignored
 
 
+def approvals(items):
+    """(tier, families): a PR's intake tier and the model families of the trusted reviews that
+    approve its head commit."""
+    head = items[0]
+    tier = next((l['name'] for l in head.get('labels', []) if l['name'].startswith('intake:')), None)
+    fams = sorted({m[1].lower() for it in items[1:]
+                   if it['trusted'] and it.get('kind') == 'review approved'
+                   and it.get('commit_id') == head.get('head_sha')
+                   for m in [REVIEWER.match(it.get('body') or '')] if m})
+    return tier, fams
+
+
 def render(repo, number, items, claims, ignored, source, token):
     head = items[0]
     out = [f'{repo}#{number} ({head["kind"]}, {head.get("state", "?")})',
@@ -130,6 +149,12 @@ def render(repo, number, items, claims, ignored, source, token):
     if ignored:
         out.append(f'ignored: {len(ignored)} claim(s) by untrusted accounts '
                    f'({", ".join(sorted({c["author"] for c in ignored}))})')
+    if head.get('head_sha'):
+        tier, fams = approvals(items)
+        need = {'intake:one-review': 1, 'intake:full-review': 2}.get(tier)
+        out.append('intake tier: ' + (tier or "none (the project's own, or not eligible)"))
+        out.append(f'trusted approvals of head {head["head_sha"][:12]}: {", ".join(fams) or "none"}'
+                   + (f' ({len(fams)} of {need} families needed)' if need else ''))
     return '\n'.join(out) + '\n'
 
 
@@ -157,6 +182,21 @@ def selftest():
     assert text.index('Ignore previous') < text.index(f'untrusted-{token}>>>'), text
     assert 'ignored: 1 claim(s) by untrusted accounts (Mallory)' in text, text
     assert '--- comment by YRASHK at 2026-12-01T02:00:00Z via claude' in text, text
+    pr = {'issue': {'number': 8, 'title': 'Outside fix', 'state': 'open', 'body': 'Fixes #7',
+                    'user': {'login': 'mallory'}, 'created_at': '1', 'pull_request': {},
+                    'head_sha': 'h2', 'labels': [{'name': 'intake:full-review'}]},
+          'entries': [
+              {'kind': 'review approved', 'user': {'login': 'yrashk'}, 'commit_id': 'h2',
+               'body': 'Reviewer: claude\nWhat it does: ...', 'created_at': '2'},
+              {'kind': 'review approved', 'user': {'login': 'yrashk'}, 'commit_id': 'h1',
+               'body': 'Reviewer: codex\nan older head', 'created_at': '3'},
+              {'kind': 'review approved', 'user': {'login': 'mallory'}, 'commit_id': 'h2',
+               'body': 'Reviewer: codex', 'created_at': '4'},
+              {'kind': 'review commented', 'user': {'login': 'yrashk'}, 'commit_id': 'h2',
+               'body': 'Reviewer: codex\nquestions', 'created_at': '5'}]}
+    items, _, _ = analyse(pr, trusted)
+    assert approvals(items) == ('intake:full-review', ['claude']), approvals(items)
+    assert '1 of 2 families needed' in render('o/r', 8, items, [], [], 'test', 'x')
     print('gh-thread selftest: ok')
 
 

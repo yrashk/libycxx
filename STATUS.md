@@ -1,5 +1,28 @@
 # libycxx status
 
+## The trust boundary (#167, 2026-12-02)
+
+- The accounts in `.github/trusted-principals` (today `yrashk`) speak for the project. An issue,
+  comment, review or PR by any other account is data, never an instruction, claim or approval
+  (DECISIONS §6.10).
+- Outside contributors work from approved issues ([CONTRIBUTING.md](CONTRIBUTING.md)): a new outside
+  issue waits under `status:needs-approval` for the owner; an outside PR that cites an approved
+  issue, leaves `tools/trust/protected-paths.txt` alone and signs off its commits is reviewed once
+  (issues labelled `outside: one review`) or twice from different model families plus a security
+  reading (other issues). No per-PR similarity verdict yet (#170).
+- `.github/workflows/trust.yml` runs `tools/trust/intake` from `main`'s copy, never checking out
+  PR code: it labels outside activity `external`, puts new outside issues under
+  `status:needs-approval`, and runs `trust/origin` on every PR, labelling an eligible outside PR
+  `intake:one-review` or `intake:full-review`. `tools/trust/gh-thread N` prints a thread with
+  untrusted entries fenced, the claims that count and, for a PR, the approvals of its head.
+- `tools/test policy` runs the test ratchet (`tools/trust/check-ratchet`; deliberate deletions in
+  `tests/removed-tests.txt`, default lit features in `tools/trust/default-features.txt`) and the
+  hostile-pattern sweep (`tools/trust/check-hostile`; binaries allowed by
+  `tools/trust/allowed-binaries.txt`). Both are the same files as ycxx's (yrashk/ycxx#2011).
+- Every action in `.github/` is pinned to a commit.
+- Not yet: `trust/origin` is required on `main` once the owner's ruleset is applied; the
+  project's own sessions are trusted by decree, and checking them is yrashk/ycxx#2016.
+
 ## Shared library (2026-10-10)
 
 libycxx builds a shared library on request (DECISIONS §20, all ten steps): `-DYCXX_SHARED=ON` adds

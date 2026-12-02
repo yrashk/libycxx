@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: gcc:16          # official image: latest GCC 16 release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchains (Clang 23, lld, ninja, cmake, uv; tools/toolchain/provision --detect-only)
         uses: ./.github/actions/setup-linux
@@ -58,7 +58,7 @@ jobs:
 
       - name: Test reports (every test with its commands, exit statuses and output)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports
           path: |
@@ -76,7 +76,7 @@ jobs:
     name: macos core
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchains (Homebrew GCC 16, Ninja, uv; pinned CMake and cached Clang 23)
         uses: ./.github/actions/setup-macos
@@ -138,7 +138,7 @@ jobs:
 
       - name: Test reports (composite run report, suite reports)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports-macos
           path: |
@@ -158,7 +158,7 @@ jobs:
       matrix:
         compiler: [gcc, clang]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchains for CMake (${{ matrix.compiler }})
         uses: ./.github/actions/setup-macos
@@ -187,7 +187,7 @@ jobs:
       - name: Upload GCC package setup
         if: matrix.compiler == 'gcc'
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports-macos-cmake-gcc-setup
           path: ${{ runner.temp }}/libycxx-gcc-package-setup.txt
@@ -213,7 +213,7 @@ jobs:
 
       - name: Test reports (composite run report, package and quickstart logs)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports-macos-cmake-${{ matrix.compiler }}
           path: |

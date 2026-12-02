@@ -1,0 +1,101 @@
+# After-merge trust checks (DECISIONS §6.10, yrashk/ycxx#2016), from the default branch's own
+# tools:
+# - ledger: on every push to the default branch, one record per commit it added (the PR, its
+#   reviews, checks and the Apps behind its events) is stored on the `trust-ledger` branch, one
+#   file per commit, so records never conflict. The owner's ruleset keeps that branch free of
+#   force-pushes and deletion, which makes it append-only.
+# - digest: daily, `tools/trust/sweep digest --post` checks what reached the branch and adds the
+#   digest to the issue labelled `trust:digest`; a run with errors fails, which notifies.
+# ycxx carries the same workflow; change both.
+name: trust-main
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: trust-main-${{ github.event_name == 'push' && 'ledger' || 'digest' }}
+  cancel-in-progress: false
+
+jobs:
+  ledger:
+    name: trust/ledger
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+      issues: read
+      checks: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Records for the pushed commits (tools/trust/sweep ledger)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: python3 tools/trust/sweep ledger --repo "$REPO" --before "$BEFORE" --after "$AFTER" > "$RUNNER_TEMP/records.jsonl"
+
+      - name: Append them to the trust-ledger branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          dir="$RUNNER_TEMP/ledger"
+          if git ls-remote --exit-code --heads "https://github.com/$REPO" trust-ledger >/dev/null; then
+            git clone --quiet --single-branch --branch trust-ledger "https://github.com/$REPO" "$dir"
+          else
+            git init --quiet -b trust-ledger "$dir"
+            git -C "$dir" remote add origin "https://github.com/$REPO"
+            printf '%s\n' '# Trust ledger' '' 'One JSON record per commit that reached the default branch, written by' \
+              '.github/workflows/trust-main.yml (tools/trust/sweep ledger). Never edited by hand.' > "$dir/README.md"
+          fi
+          while read -r line; do
+            sha=$(printf '%s' "$line" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')
+            mkdir -p "$dir/records/${sha:0:2}"
+            printf '%s\n' "$line" > "$dir/records/${sha:0:2}/$sha.json"
+          done < "$RUNNER_TEMP/records.jsonl"
+          cd "$dir"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "Ledger: $(wc -l < "$RUNNER_TEMP/records.jsonl") record(s) for ${GITHUB_SHA:0:12}"
+          for i in 1 2 3; do
+            git push --quiet origin trust-ledger && exit 0
+            git pull --quiet --rebase origin trust-ledger
+          done
+          exit 1
+
+  digest:
+    name: trust/digest
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Digest of the last day (tools/trust/sweep digest --post)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 tools/trust/sweep digest --repo "$REPO" --post

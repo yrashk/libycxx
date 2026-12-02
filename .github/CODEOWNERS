@@ -1,0 +1,10 @@
+# The trust core (DECISIONS §6.10, yrashk/ycxx#2016): the files every other check depends on. A
+# change here needs the owner's review once the ruleset on main requires code-owner review, which waits for
+# the project's sessions to have an account of their own: today they act through the owner's,
+# and an author cannot review their own PR. Kept narrow so that it changes rarely; the rule files
+# and the rest of .github/ are reviewed by the sessions (DECISIONS §6.10).
+/.github/CODEOWNERS                @yrashk
+/.github/trusted-principals        @yrashk
+/.github/workflows/trust.yml       @yrashk
+/.github/workflows/trust-main.yml  @yrashk
+/tools/trust/                      @yrashk

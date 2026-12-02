@@ -213,6 +213,8 @@ libycxx was implemented by AI agents (Claude, directed by the author) from the C
 draft, WG21 papers, POSIX and the Itanium C++ ABI. During development the agents had no access
 to the sources or headers of other standard libraries or C++ runtimes (libstdc++, libc++, the
 MSVC STL, libsupc++, libc++abi, libcxxrt) or of glibc, and did not read their generated code.
+Reading the machine code compiled from them is allowed only to diagnose a measured performance
+gap on one benchmark function; each reading is logged on its issue, and nothing is copied.
 The libc++ and libstdc++ test suites are run unmodified as external oracles: their *test* files
 were read to triage failures, and none is copied into this repository.
 

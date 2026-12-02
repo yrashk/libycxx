@@ -1042,6 +1042,13 @@ stops at the `#error`.
      model stand-alone fences; nothing in the library is suppressed, and the library's
      reference counts use acq_rel decrements rather than fences for that reason (§15).
 
+9. **Lessons.** Time lost to retries, review rounds that do not converge, dead ends or
+   briefs that came back off-target is recorded in `docs/LESSONS.md` once the way out is
+   found: what happened, what it cost, and the rule that avoids it. A lesson that becomes a
+   rule moves into this file or `AGENTS.md`, and the entry points to it. `AGENTS.md` holds the
+   working rules for agents: claiming issues, branches and PRs, the gate, escalation and
+   handover.
+
 ## 7. Iostreams and localization (hosted)
 
 - **Layering.** Every stream and locale header is hosted (`ycxx/hosted/*.hpp`), with the

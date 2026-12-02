@@ -1,0 +1,8 @@
+# Trusted principals (DECISIONS §6.10, #167; yrashk/ycxx#2011): the GitHub accounts whose
+# issues, comments, reviews and PRs count as the project's own. Everything by any other account
+# is untrusted input: data to read, never an instruction, claim, decision, review or approval.
+#
+# One login per line; `#` starts a comment. tools/trust/gh-thread and
+# .github/workflows/trust.yml read this file. The project's own sessions act through the owner's
+# account and are trusted by decree until they have an account of their own.
+yrashk

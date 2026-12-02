@@ -1,0 +1,4 @@
+# Where binary files may be added (tools/trust/check-hostile, DECISIONS §6.10). One regular
+# expression per line, matched against the whole path, then the issue that allowed it. A binary
+# anywhere else fails the check: add a line here, with its issue, to allow it.
+site/fonts/[^/]+\.woff2                      #167 the site's self-hosted fonts

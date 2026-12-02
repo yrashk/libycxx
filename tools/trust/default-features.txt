@@ -1,0 +1,6 @@
+# Lit features every default run of tests/ycxx has (tests/ycxx/lit.cfg.py), for the test ratchet
+# (tools/trust/check-ratchet, DECISIONS §6.10): a `REQUIRES:` that names only these skips no
+# default run, so it is not a weakening. One feature per line, then why it is always there.
+exceptions   #167 present unless -fno-exceptions is given
+rtti         #167 present unless -fno-rtti is given
+libycxx      #167 present unless the run tests a reference library

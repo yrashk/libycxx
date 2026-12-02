@@ -44,14 +44,14 @@ runs:
     # GCC 16.2, built with libsanitizer under the provision prefix. The key names the version and
     # the provision script, so that a change to how GCC is built rebuilds it.
     - id: gcc-cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ~/.local/share/ycxx/toolchains/gcc-16.2.0
         key: ycxx-gcc-16.2.0-sanitizers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/toolchain/provision') }}
     - shell: bash
       run: tools/toolchain/provision --with-sanitizers --jobs 4
     - if: inputs.save-gcc == 'true' && steps.gcc-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ~/.local/share/ycxx/toolchains/gcc-16.2.0
         key: ${{ steps.gcc-cache.outputs.cache-primary-key }}

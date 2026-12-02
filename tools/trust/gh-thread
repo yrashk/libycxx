@@ -21,7 +21,7 @@ reports one.
 
 For a PR, the last lines give its intake tier (an `intake:*` label) and the model families of
 the trusted reviews that approve its current head commit, each named on the review's first line
-(`Reviewer: claude`): an outside PR in `intake:help-wanted` merges after one, one in
+(`Reviewer: claude`): an outside PR in `intake:one-review` merges after one, one in
 `intake:full-review` after two families (DECISIONS, the trust boundary).
 """
 import argparse
@@ -151,7 +151,7 @@ def render(repo, number, items, claims, ignored, source, token):
                    f'({", ".join(sorted({c["author"] for c in ignored}))})')
     if head.get('head_sha'):
         tier, fams = approvals(items)
-        need = {'intake:help-wanted': 1, 'intake:full-review': 2}.get(tier)
+        need = {'intake:one-review': 1, 'intake:full-review': 2}.get(tier)
         out.append('intake tier: ' + (tier or "none (the project's own, or not eligible)"))
         out.append(f'trusted approvals of head {head["head_sha"][:12]}: {", ".join(fams) or "none"}'
                    + (f' ({len(fams)} of {need} families needed)' if need else ''))

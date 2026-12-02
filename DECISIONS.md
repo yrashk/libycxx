@@ -1064,9 +1064,10 @@ stops at the `#error`.
       - **An issue an outside account opens** is labelled `status:needs-approval` and waits for
         the owner. Only the owner marks it `approved`; until then no session works on it and no
         PR that cites it is reviewed.
-      - **Only the owner adds `approved` or `help wanted`.** Sessions never add or remove either
-        label. (Sessions act through the owner's account until yrashk/ycxx#2016, so this is a
-        rule they keep, not yet one GitHub enforces.)
+      - **Only the owner adds `approved` or `outside: one review`.** Sessions never add or remove
+        either label; `help wanted` stays their informal marker and sets no tier. (Sessions act
+        through the owner's account until yrashk/ycxx#2016, so this is a rule they keep, not yet one
+        GitHub enforces.)
       - **An outside PR is eligible for review** when `trust/origin` passes: it cites an open
         issue that a trusted account opened or the owner approved, it touches none of the paths
         in `tools/trust/protected-paths.txt`, and each of its commits carries a `Signed-off-by:`
@@ -1076,7 +1077,8 @@ stops at the `#error`.
         rule files, the borrowed suites' lists, the ratchet's ledger and `tests/ycxx/` (§6.4).
         An outside PR touching them is refused in every tier. An outside test enters as a
         failing example in the issue, which the test author rewrites from the draft.
-      - **PRs for `help wanted` issues** merge after one independent review and green CI.
+      - **PRs for issues labelled `outside: one review`** merge after one independent review
+        and green CI.
       - **PRs for other issues** merge after two independent reviews from different model
         families, each written from the diff and the issue but not the PR's description, and
         each stating what the diff does so that it can be compared with what the PR claims,
@@ -1093,7 +1095,7 @@ stops at the `#error`.
     - **Tools keep the boundary:** `tools/trust/gh-thread N` prints an issue or PR with
       untrusted entries fenced, and the claims that count; `.github/workflows/trust.yml` labels
       outside activity `external`, puts a new outside issue under `status:needs-approval`, and
-      runs `trust/origin` on every PR, labelling an eligible outside PR `intake:help-wanted` or
+      runs `trust/origin` on every PR, labelling an eligible outside PR `intake:one-review` or
       `intake:full-review`. ycxx carries the same two files.
     - **Mechanical checks apply to every change, the project's own included,** in `tools/test
       policy` (the same files as ycxx's, DECISIONS §6.11 there):

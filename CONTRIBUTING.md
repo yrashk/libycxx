@@ -5,7 +5,7 @@ maintainer, yrashk. You, or an agent working for you, are welcome to contribute.
 
 ## Pick an issue
 
-- Issues labelled `help wanted` are the place to start. A PR for one merges after one
+- Issues labelled `outside: one review` are the place to start. A PR for one merges after one
   independent review, the mechanical checks and green CI.
 - Any other open issue the maintainer opened or approved is open to you too. A PR for one gets
   two independent reviews and a security reading.

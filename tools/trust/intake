@@ -9,8 +9,9 @@ from a PR's.
 - `intake pr`: a PR by a trusted account from a branch of this repository passes. An outside PR
   passes, labelled with its tier, when it cites an open issue that a trusted account opened or
   the owner marked `approved`, touches none of the paths in tools/trust/protected-paths.txt, and
-  every commit carries a `Signed-off-by:` line. The tier is `intake:help-wanted` when a cited
-  approved issue is labelled `help wanted`, else `intake:full-review`. One note on the PR says
+  every commit carries a `Signed-off-by:` line. The tier is `intake:one-review` when a cited
+  approved issue is labelled `outside: one review`, else `intake:full-review`. (`help wanted` is
+  the sessions' informal marker and sets no tier.) One note on the PR says
   the outcome and is updated on each run.
 
 ycxx and libycxx carry the same file; change both. Their protected-paths.txt differ.
@@ -28,13 +29,14 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MARKER = '<!-- trust-intake -->'
+FAST = 'outside: one review'   # the owner's label for a one-review fast track
 SIGNOFF = re.compile(r'^Signed-off-by: .+ <[^>]+@[^>]+>\s*$', re.M)
 LABELS = {
     'external': ('d93f0b', 'By an account outside .github/trusted-principals'),
     'status:needs-approval': ('fbca04', 'An outside issue waiting for the owner'),
     'approved': ('0e8a16', 'Approved by the owner for work (only the owner adds it)'),
-    'help wanted': ('008672', 'Open to outside contributors (only the owner adds it)'),
-    'intake:help-wanted': ('c5def5', 'Outside PR for a help-wanted issue: one review'),
+    'outside: one review': ('008672', 'Outside PRs for it need one review (only the owner adds it)'),
+    'intake:one-review': ('c5def5', 'Outside PR for an `outside: one review` issue: one review'),
     'intake:full-review': ('c5def5', 'Outside PR for another issue: two reviews and a security reading'),
 }
 
@@ -74,14 +76,14 @@ def decide_pr(trusted_author, same_repo, files, commit_messages, issues, protect
                        f'(cited: {cited})')
     tier = None
     if approved:
-        tier = 'intake:help-wanted' if any('help wanted' in i['labels'] for i in approved) \
+        tier = 'intake:one-review' if any(FAST in i['labels'] for i in approved) \
             else 'intake:full-review'
     return not reasons, tier, reasons
 
 
 def pr_note(passes, tier, reasons):
     if passes:
-        review = ('one independent review' if tier == 'intake:help-wanted' else
+        review = ('one independent review' if tier == 'intake:one-review' else
                   'two independent reviews from different model families and a security reading')
         return (f'{MARKER}\nThis pull request is eligible for review (`{tier}`): it needs {review}, '
                 'the mechanical checks and green CI before it merges (DECISIONS, the trust boundary; '
@@ -178,13 +180,16 @@ def selftest():
     assert decide_pr(True, True, ['.github/x'], [], [], prot)[:2] == (True, None)  # the project's own
     # A trusted login from a fork is an outside PR.
     assert decide_pr(True, False, ['src/a.cpp'], ok, [], prot)[0] is False
-    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(1, labels=['approved', 'help wanted'])], prot)
-    assert (p, tier) == (True, 'intake:help-wanted'), why
+    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(1, labels=['approved', FAST])], prot)
+    assert (p, tier) == (True, 'intake:one-review'), why
+    # `help wanted` is informal: it sets no tier.
+    p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(9, trusted=True, labels=['help wanted'])], prot)
+    assert (p, tier) == (True, 'intake:full-review'), why
     p, tier, why = decide_pr(False, False, ['src/a.cpp'], ok, [issue(2, trusted=True)], prot)
     assert (p, tier) == (True, 'intake:full-review'), why
-    # Not approved, or closed, or a PR, or labelled help wanted without approval: not eligible.
+    # Not approved, or closed, or a PR, or fast-tracked without approval: not eligible.
     for i in (issue(3), issue(4, state='closed', trusted=True), issue(5, pr=True, trusted=True),
-              issue(6, labels=['help wanted', 'status:needs-approval'])):
+              issue(6, labels=[FAST, 'status:needs-approval'])):
         assert decide_pr(False, False, ['src/a.cpp'], ok, [i], prot)[0] is False, i
     p, _, why = decide_pr(False, False, ['src/a.cpp', 'tests/own/x.cpp', '.github/workflows/ci.yml'],
                           ['no sign-off'], [issue(7, trusted=True)], prot)

@@ -13,7 +13,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),t=q.get("theme");if(t==="light"||t==="dark"||t==="system"){if(t==="system")localStorage.removeItem("theme");else localStorage.setItem("theme",t);q.delete("theme");q=q.toString();history.replaceState(history.state,"",location.pathname+(q?"?"+q:"")+location.hash)}t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>{{#if symbol.name}}{{> symbol/qualified-name-text symbol }} — {{/if}}libycxx API reference</title>
 <link rel="stylesheet" href="<!--ycxx:root-->assets/site.css">
 <link rel="stylesheet" href="<!--ycxx:root-->assets/api.css">

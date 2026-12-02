@@ -209,7 +209,7 @@ class Archive:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<script>try{{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<script>try{{var q=new URLSearchParams(location.search),t=q.get("theme");if(t==="light"||t==="dark"||t==="system"){{if(t==="system")localStorage.removeItem("theme");else localStorage.setItem("theme",t);q.delete("theme");q=q.toString();history.replaceState(history.state,"",location.pathname+(q?"?"+q:"")+location.hash)}}t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <meta name="robots" content="noindex">
 <title>{html.escape(title)} — cppreference.com (copy)</title>
 <link rel="canonical" href="{live}">

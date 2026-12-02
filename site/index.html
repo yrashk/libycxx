@@ -6,7 +6,7 @@
 <title>libycxx — an independent C++26 standard library</title>
 <meta name="description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux and macOS, with its own Itanium C++ ABI runtime, a freestanding core and import std.">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),t=q.get("theme");if(t==="light"||t==="dark"||t==="system"){if(t==="system")localStorage.removeItem("theme");else localStorage.setItem("theme",t);q.delete("theme");q=q.toString();history.replaceState(history.state,"",location.pathname+(q?"?"+q:"")+location.hash)}t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta property="og:title" content="libycxx">
 <meta property="og:description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux and macOS, with its own Itanium C++ ABI runtime, a freestanding core and import std.">
 <meta property="og:url" content="https://libycxx.org/">

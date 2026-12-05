@@ -99,7 +99,8 @@ TERMINATING_SIGNALS = {signal.SIGABRT, signal.SIGTRAP, signal.SIGILL}
 # null indirect call, normal exit, and spoofed guest output).
 WASM_TRAP_STATUS = 128 + signal.SIGABRT
 WASM_TRAP_BLOCK = re.compile(
-    r'(?:^|\n)Error: failed to run main module `[^\n]*\n[\s\S]*?wasm trap: ([^\n]+)\s*\Z'
+    r'Error: failed to run main module `[^\n]*\n\s*Caused by:\n'
+    r'(?:(?!Error: failed to run main module `)[\s\S])*?wasm trap: ([^\n]+)\s*\Z'
 )
 WASM_UNREACHABLE_TRAP = 'wasm `unreachable` instruction executed'
 RUNTIME_UNSUPPORTED_STATUS = 77

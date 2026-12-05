@@ -61,15 +61,19 @@ flags += cxxflags
 if is_wasm_target:
     if reference:
         lit_config.fatal('stdlib=libstdcxx is not supported for WebAssembly targets')
+    if linkage == 'shared':
+        lit_config.fatal('linkage=shared is not supported for WebAssembly targets')
+    if sanitizer:
+        lit_config.fatal('sanitizer is not supported for WebAssembly targets')
     wasm_build = libdir or os.path.join(repo, 'build', compiler)
     wrapper_path = os.path.join(wasm_build, 'bin', 'ycxx-c++')
-    if not os.access(wrapper_path, os.X_OK):
+    if not (os.path.isfile(wrapper_path) and os.access(wrapper_path, os.X_OK)):
         lit_config.fatal(f'WebAssembly compiler wrapper not found or not executable: {wrapper_path}')
     compile_cmd = [wrapper_path]
     format_compiler = 'clang'
     runner_bin = lit_config.params.get('runner') or os.environ.get('YCXX_WASMTIME') or 'wasmtime'
     if os.path.sep in runner_bin:
-        if not os.access(runner_bin, os.X_OK):
+        if not (os.path.isfile(runner_bin) and os.access(runner_bin, os.X_OK)):
             lit_config.fatal(f'WebAssembly runner not found or not executable: {runner_bin}')
     elif not shutil.which(runner_bin):
         lit_config.fatal(f'WebAssembly runner {runner_bin!r} not found on PATH (set YCXX_WASMTIME or install wasmtime)')

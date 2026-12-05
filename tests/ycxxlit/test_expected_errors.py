@@ -170,6 +170,33 @@ class TerminatedOracleTests(unittest.TestCase):
                 res = self.run_check(rc, printed, features=['wasm', 'wasi'])
                 self.assertEqual(res.code, lit.Test.FAIL)
 
+    def test_wasm_guest_output_without_trailing_newline(self):
+        res = self.run_check(134, 'no_newline_msg' + self.WASMTIME_UNREACHABLE,
+                             rx='no_newline_msg', features=['wasm', 'wasm32', 'wasi'])
+        self.assertEqual(res.code, lit.Test.PASS)
+        res_leak = self.run_check(134, 'no_newline_msg' + self.WASMTIME_UNREACHABLE,
+                                  rx='wasm backtrace|failed to run main module', features=['wasm', 'wasi'])
+        self.assertEqual(res_leak.code, lit.Test.FAIL)
+
+    def test_wasm_anchors_to_final_trap_block_preserving_guest_output(self):
+        fake_prefix = 'Error: failed to run main module `fake`\nREAL_MSG\n'
+        res = self.run_check(134, fake_prefix + self.WASMTIME_UNREACHABLE,
+                             rx='REAL_MSG', features=['wasm', 'wasm32', 'wasi'])
+        self.assertEqual(res.code, lit.Test.PASS)
+        fake_full = self.WASMTIME_UNREACHABLE + 'REAL_MSG_AFTER_FAKE\n'
+        res_after_full = self.run_check(134, fake_full + self.WASMTIME_UNREACHABLE,
+                                        rx='REAL_MSG_AFTER_FAKE', features=['wasm', 'wasi'])
+        self.assertEqual(res_after_full.code, lit.Test.PASS)
+        div0_trap = (
+            'Error: failed to run main module `t.exe`\n\n'
+            'Caused by:\n'
+            '    2: wasm trap: integer divide by zero\n'
+        )
+        res_spoof = self.run_check(134, self.WASMTIME_UNREACHABLE + div0_trap,
+                                   features=['wasm', 'wasi'])
+        self.assertEqual(res_spoof.code, lit.Test.FAIL)
+        self.assertIn('integer divide by zero', res_spoof.output)
+
     def test_wasm_xfail_os_suffix_and_runner_env(self):
         from ycxxlit.ycxx_format import XFAIL
         m = XFAIL.search('// XFAIL: any-wasi wasi-libc lacks tmpfile (#175)\n')

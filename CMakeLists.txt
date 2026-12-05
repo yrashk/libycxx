@@ -19,14 +19,25 @@ set(YCXX_CXX_STANDARD_FLAG "-std=c++26" CACHE STRING
 option(YCXX_FREESTANDING_RUNTIME
        "Also build (and install) libycxx-freestanding.a, the runtime of freestanding programs (ycxx::freestanding)" OFF)
 option(YCXX_ALLOW_UNSUPPORTED_COMPILER "Do not stop on compilers other than GCC >= 16.2 / Clang >= 23" OFF)
+set(_ycxx_is_wasm OFF)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^wasm" OR CMAKE_SYSTEM_NAME STREQUAL "WASI"
+   OR CMAKE_CXX_COMPILER_TARGET MATCHES "^wasm")
+  set(_ycxx_is_wasm ON)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
+  set(_ycxx_pal_default "wasi")
+else()
+  set(_ycxx_pal_default "posix")
+endif()
 # The platform layer and the hosted layers (DECISIONS §18, cmake/ycxx-hosted-layers.cmake): posix
-# provides every layer (src/pal/posix); none provides none, and the integrator's providers supply
-# the layers named in YCXX_HOSTED_LAYERS (examples/hosted-layers).
-set(YCXX_PAL "posix" CACHE STRING
-    "Platform layer: posix (every hosted layer, from src/pal/posix) or none (the integrator provides the layers of YCXX_HOSTED_LAYERS)")
-set_property(CACHE YCXX_PAL PROPERTY STRINGS posix none)
+# provides every layer (src/pal/posix); wasi provides the WASI preview 1 layers (src/pal/wasi);
+# none provides none, and the integrator's providers supply the layers named in YCXX_HOSTED_LAYERS
+# (examples/hosted-layers).
+set(YCXX_PAL "${_ycxx_pal_default}" CACHE STRING
+    "Platform layer: posix (every hosted layer, from src/pal/posix), wasi (WASI preview 1, from src/pal/wasi), or none (the integrator provides the layers of YCXX_HOSTED_LAYERS)")
+set_property(CACHE YCXX_PAL PROPERTY STRINGS posix wasi none)
 set(YCXX_HOSTED_LAYERS "" CACHE STRING
-    "YCXX_PAL=none: the hosted layers the integrator provides (abort memory console clock threads random files environment debug clib; abort is implied)")
+    "YCXX_PAL=none|wasi: the hosted layers to enable (abort memory console clock threads random files environment debug clib; abort is implied; YCXX_PAL=wasi defaults to abort memory console clock random environment clib)")
 # The kinds of library built (DECISIONS §20.2): the static archives (libycxx.a, libycxx-abi.a), the
 # shared library (libycxx.so.0.<minor> / libycxx.0.<minor>.dylib with libycxx_nonshared.a), or both.
 # With both, the unqualified consumers (ycxx::ycxx, ycxx-c++, libycxx.pc) link statically.
@@ -41,11 +52,6 @@ else()
   set(YCXX_DEFAULT_LINKAGE shared)
 endif()
 
-set(_ycxx_is_wasm OFF)
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^wasm" OR CMAKE_SYSTEM_NAME STREQUAL "WASI"
-   OR CMAKE_CXX_COMPILER_TARGET MATCHES "^wasm")
-  set(_ycxx_is_wasm ON)
-endif()
 if(_ycxx_is_wasm)
   set(_ycxx_exceptions_default OFF)
   set(_ycxx_pic OFF)
@@ -102,14 +108,20 @@ target_compile_options(ycxx_headers INTERFACE
   $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:GNU>>:-Wno-attributes>)
 
 # The hosted layers (cmake/ycxx-hosted-layers.cmake): _ycxx_layers is the selected set; with
-# YCXX_PAL=none, <ycxx/generated/hosted_layers.hpp> records it for ycxx/config.hpp.
+# YCXX_PAL=wasi or YCXX_PAL=none, <ycxx/generated/hosted_layers.hpp> records it for ycxx/config.hpp.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ycxx-hosted-layers.cmake)
 ycxx_hosted_layers_select(_ycxx_layers)
 set(YCXX_GENERATED_INCLUDE ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
 set_property(GLOBAL PROPERTY YCXX_PAL_SELECTED ${YCXX_PAL})
 set_property(GLOBAL PROPERTY YCXX_HOSTED_LAYERS_SELECTED ${_ycxx_layers})
 set_property(GLOBAL PROPERTY YCXX_PAL_INCLUDE_DIR ${YCXX_INCLUDE})
-if(YCXX_PAL STREQUAL "none")
+if(YCXX_PAL STREQUAL "posix")
+  file(REMOVE ${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp)
+elseif(YCXX_PAL STREQUAL "wasi")
+  ycxx_hosted_layers_header(${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp ${_ycxx_layers})
+  list(JOIN _ycxx_layers " " _l)
+  message(STATUS "libycxx: YCXX_PAL=wasi, hosted layers: ${_l}")
+else()
   ycxx_hosted_layers_header(${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp ${_ycxx_layers})
   foreach(_l IN LISTS _ycxx_layers)
     string(TOUPPER "${_l}" _u)
@@ -121,8 +133,6 @@ if(YCXX_PAL STREQUAL "none")
   cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL _ycxx_report_hosted_layers)
   list(JOIN _ycxx_layers " " _l)
   message(STATUS "libycxx: YCXX_PAL=none, hosted layers: ${_l}")
-else()
-  file(REMOVE ${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp)
 endif()
 # Without the C library ('clib' absent), libycxx and its programs are compiled freestanding
 # (DECISIONS §18): no C library headers, the compiler's own header directory for <stddef.h>
@@ -241,6 +251,12 @@ if(YCXX_PAL STREQUAL "posix")
       src/pal/posix/pal_encoding.c)
 else()
   set(YCXX_LIBRARY_SOURCES ${YCXX_RUNTIME_SOURCES})
+  if(YCXX_PAL STREQUAL "wasi")
+    list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal.c)
+    if("environment" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_env.c)
+    endif()
+  endif()
   if(_ycxx_clib)
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_CLIB_SOURCES})
     if("files" IN_LIST _ycxx_layers)
@@ -260,10 +276,14 @@ else()
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_THREADS_SOURCES})
   else()
     # One thread of execution (ycxx/pal.h: the fallbacks).
+    # YCXX_PAL=wasi defines ycxx_pal_single_threaded pointing to constant 1 in src/pal/wasi/pal.c.
     list(APPEND YCXX_LIBRARY_SOURCES
       src/freestanding/pal/wait.cpp src/freestanding/pal/wake_all.cpp src/freestanding/pal/wake_one.cpp
       src/freestanding/pal/thread_self.cpp src/freestanding/pal/thread_yield.cpp
-      src/freestanding/pal/single_threaded.cpp src/pal/fallback/thread_atexit.cpp)
+      src/pal/fallback/thread_atexit.cpp)
+    if(NOT YCXX_PAL STREQUAL "wasi")
+      list(APPEND YCXX_LIBRARY_SOURCES src/freestanding/pal/single_threaded.cpp)
+    endif()
   endif()
   if("debug" IN_LIST _ycxx_layers)
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_DEBUG_SOURCES})

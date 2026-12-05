@@ -41,6 +41,22 @@ else()
   set(YCXX_DEFAULT_LINKAGE shared)
 endif()
 
+set(_ycxx_is_wasm OFF)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^wasm" OR CMAKE_SYSTEM_NAME STREQUAL "WASI"
+   OR CMAKE_CXX_COMPILER_TARGET MATCHES "^wasm")
+  set(_ycxx_is_wasm ON)
+endif()
+if(_ycxx_is_wasm)
+  set(_ycxx_exceptions_default OFF)
+  set(_ycxx_pic OFF)
+else()
+  set(_ycxx_exceptions_default ON)
+  set(_ycxx_pic ON)
+endif()
+option(YCXX_EXCEPTIONS
+       "Build libycxx and its ABI runtime with C++ exception handling (-fexceptions; OFF: -fno-exceptions)"
+       ${_ycxx_exceptions_default})
+
 if(NOT YCXX_ALLOW_UNSUPPORTED_COMPILER)
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(_ycxx_min 16.2)
@@ -263,7 +279,14 @@ endif()
 # src/abi/entry: the entry points under the Itanium C++ ABI's names, forwarding to the runtime's own
 # (src/abi/entry.hpp, DECISIONS §20.6).
 file(GLOB YCXX_ABI_SOURCES CONFIGURE_DEPENDS src/abi/*.cpp src/abi/*.cppm src/abi/entry/*.cpp src/abi/entry/*.cppm)
-set_property(SOURCE ${YCXX_ABI_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -fexceptions -frtti
+if(YCXX_EXCEPTIONS)
+  list(FILTER YCXX_ABI_SOURCES EXCLUDE REGEX "/exception_noeh\\.cpp$")
+  set(_ycxx_exceptions_flag -fexceptions)
+else()
+  list(FILTER YCXX_ABI_SOURCES EXCLUDE REGEX "/(exception|exception_ptr|personality|cxa_exception|cxa_personality)\\.cpp$")
+  set(_ycxx_exceptions_flag -fno-exceptions)
+endif()
+set_property(SOURCE ${YCXX_ABI_SOURCES} APPEND PROPERTY COMPILE_OPTIONS ${_ycxx_exceptions_flag} -frtti
   # The hierarchy walks keep fixed tables of visited virtual bases on the stack, written before
   # they are read; GCC 16 would zero-fill them on every dynamic_cast and handler search (C++26
   # erroneous values).
@@ -282,11 +305,20 @@ class __fundamental_type_info : public std::type_info { public: ~__fundamental_t
 __fundamental_type_info::~__fundamental_type_info() {}
 }
 ]=])
+set(_ycxx_probe_defs -std=c++26 -nostdinc++ ${_ycxx_exceptions_flag} -frtti)
+if(_ycxx_pic)
+  list(APPEND _ycxx_probe_defs -fPIC)
+endif()
+set(_ycxx_saved_try_compile_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 try_compile(_ycxx_probe_ok SOURCES ${_ycxx_probe}/probe.cpp
-  COMPILE_DEFINITIONS -std=c++26 -nostdinc++ -frtti -fPIC
+  COMPILE_DEFINITIONS ${_ycxx_probe_defs}
   COPY_FILE ${_ycxx_probe}/probe.a OUTPUT_VARIABLE _ycxx_probe_log)
-unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+if(_ycxx_saved_try_compile_type)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_ycxx_saved_try_compile_type}")
+else()
+  unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+endif()
 if(NOT _ycxx_probe_ok)
   message(FATAL_ERROR "libycxx: the fundamental type_info probe did not compile:\n${_ycxx_probe_log}")
 endif()
@@ -358,6 +390,9 @@ endforeach()
 # they are members of the archives like the rest; in shared mode they are libycxx_nonshared.a, which
 # every image linking libycxx.so links, libycxx.so included.
 file(GLOB YCXX_PER_IMAGE_SOURCES CONFIGURE_DEPENDS src/abi/entry/*.cpp src/abi/entry/*.cppm)
+if(NOT YCXX_EXCEPTIONS)
+  list(FILTER YCXX_PER_IMAGE_SOURCES EXCLUDE REGEX "/cxa_(exception|personality)\\.cpp$")
+endif()
 list(APPEND YCXX_PER_IMAGE_SOURCES ${YCXX_NEW_SOURCES})
 # Compiler-generated contract calls need the hidden default handler in each linked image.
 list(APPEND YCXX_PER_IMAGE_SOURCES ${YCXX_CONTRACTS_SOURCES})
@@ -393,6 +428,7 @@ if(YCXX_STATIC)
   target_include_directories(ycxx PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   target_compile_options(ycxx PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++26 ${_ycxx_warnings}>
+    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<BOOL:${YCXX_EXCEPTIONS}>>>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:C>:${_ycxx_warnings}>)
   add_library(ycxx_abi STATIC ${YCXX_ABI_SOURCES})
   ycxx_add_module_units(ycxx_abi NO_STD SOURCES ${YCXX_ABI_SOURCES})
@@ -449,8 +485,8 @@ if(YCXX_STATIC)
   target_link_libraries(ycxx INTERFACE ycxx_abi)
   target_link_libraries(ycxx_abi INTERFACE ycxx)
   set_property(TARGET ycxx ycxx_abi PROPERTY LINK_INTERFACE_MULTIPLICITY 3)
-  # Usable in shared objects and position-independent executables.
-  set_target_properties(ycxx ycxx_abi PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  # Usable in shared objects and position-independent executables (disabled on WebAssembly).
+  set_target_properties(ycxx ycxx_abi PROPERTIES POSITION_INDEPENDENT_CODE ${_ycxx_pic})
 endif()
 # Nothing the archives define is exported from the program or shared object that links them,
 # except the allocation table: another C++ library in the process (Apple's libc++/libc++abi, which
@@ -502,6 +538,10 @@ if(YCXX_SHARED)
   if(NOT YCXX_PAL STREQUAL "posix")
     message(FATAL_ERROR "libycxx: YCXX_SHARED needs YCXX_PAL=posix: a shared library cannot use hosted-layer "
                         "providers that live in the program (DECISIONS §20.2)")
+  endif()
+  if(NOT YCXX_EXCEPTIONS)
+    message(FATAL_ERROR "libycxx: YCXX_SHARED requires YCXX_EXCEPTIONS=ON (the shared ABI runtime exports "
+                        "the exception-handling entry points, DECISIONS §20.6)")
   endif()
   set(_ycxx_abi_version ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
   # libycxx_nonshared.a: the per-image sources, and the platform layer's forwarders to the shared
@@ -630,6 +670,9 @@ function(_ycxx_consumer_target target linkage)
                         COMPATIBLE_INTERFACE_STRING YCXX_LINKAGE)
   if(linkage STREQUAL "static")
     target_link_libraries(${target} INTERFACE ycxx_headers ycxx)
+    if(NOT YCXX_EXCEPTIONS)
+      target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    endif()
   else()
     target_link_libraries(${target} INTERFACE ycxx_headers ycxx_so ycxx_nonshared)
     target_compile_definitions(${target} INTERFACE YCXX_SHARED)
@@ -717,7 +760,7 @@ if(YCXX_FREESTANDING_RUNTIME)
   ycxx_add_module_units(ycxx_freestanding NO_STD SOURCES ${YCXX_FREESTANDING_SOURCES} ${YCXX_CHARCONV_SOURCES}
                         ${YCXX_ATOMIC_SOURCES} ${YCXX_DEBUGGING_SOURCES} ${YCXX_CONTRACTS_SOURCES})
   set_target_properties(ycxx_freestanding PROPERTIES OUTPUT_NAME ycxx-freestanding EXPORT_NAME freestanding
-                        POSITION_INDEPENDENT_CODE ON)
+                        POSITION_INDEPENDENT_CODE ${_ycxx_pic})
   target_link_libraries(ycxx_freestanding PUBLIC ycxx_headers)
   # -nostdinc drops the compiler's own headers too; core needs its <stddef.h> (::max_align_t).
   execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=include
@@ -763,7 +806,7 @@ function(_ycxx_modules_target target output export linkage)
   target_sources(${target} PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/modules
                  FILES modules/std.cppm modules/std.compat.cppm)
   set_target_properties(${target} PROPERTIES OUTPUT_NAME ${output} EXPORT_NAME ${export}
-                        CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON)
+                        CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ${_ycxx_pic})
   # CMake scans and builds modules only for targets that require C++20 or later; the consumers of
   # the module need it too (cxx_std_23: CMake 3.28 does not know C++26 for these compilers);
   # ycxx::headers' own -std=c++26 comes later on the command line and wins.
@@ -781,6 +824,9 @@ function(_ycxx_modules_target target output export linkage)
                          $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes>
                          $<$<CXX_COMPILER_ID:Clang>:-Wno-reserved-module-identifier>
                          $<BUILD_INTERFACE:${_ycxx_warnings}>)
+  if(NOT YCXX_EXCEPTIONS)
+    target_compile_options(${target} PRIVATE -fno-exceptions)
+  endif()
   if(linkage STREQUAL "shared")
     target_compile_definitions(${target} PRIVATE YCXX_SHARED)
   endif()

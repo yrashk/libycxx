@@ -9,12 +9,18 @@ namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __det
 
 __ycxx::__detail::__fpm::__fp_rint_mode __current_rounding() noexcept {
   switch (std::fegetround()) {
+#ifdef FE_DOWNWARD
   case FE_DOWNWARD:
     return __ycxx::__detail::__fpm::__fp_rint_mode::floor;
+#endif
+#ifdef FE_UPWARD
   case FE_UPWARD:
     return __ycxx::__detail::__fpm::__fp_rint_mode::ceil;
+#endif
+#ifdef FE_TOWARDZERO
   case FE_TOWARDZERO:
     return __ycxx::__detail::__fpm::__fp_rint_mode::trunc;
+#endif
   default:
     return __ycxx::__detail::__fpm::__fp_rint_mode::__half_even;
   }

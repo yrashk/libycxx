@@ -7,8 +7,9 @@
 #         [-DYCXX_WASI_BUILTINS=/path/to/libclang_rt.builtins.a]
 #
 # Supported YCXX_WASM_TARGET values:
-#   wasm32-wasip1, wasm64-wasip1, wasm32-wasi, wasm64-wasi,
-#   wasm32-unknown-unknown, wasm64-unknown-unknown
+#   wasm32-wasip1, wasm64-wasip1, wasm32-unknown-unknown, wasm64-unknown-unknown
+#   (deprecated -wasi aliases such as wasm32-wasi, wasm64-wasi, wasm32-unknown-wasi, and
+#   wasm64-unknown-wasi are accepted and canonicalized to -wasip1 for the compiler target).
 #
 # Cache / environment variables:
 #   YCXX_WASM_TARGET   Target triple (env: YCXX_WASM_TARGET; default: wasm32-wasip1).
@@ -155,16 +156,19 @@ if(NOT CMAKE_LINKER)
   endif()
 endif()
 
-set(CMAKE_C_COMPILER_TARGET "${YCXX_WASM_TARGET}")
-set(CMAKE_CXX_COMPILER_TARGET "${YCXX_WASM_TARGET}")
+# Canonicalize deprecated -wasi target aliases (e.g. wasm32-wasi, wasm32-unknown-wasi) to -wasip1
+# so Clang 23 does not emit -Wdeprecated (which fails -Werror builds and try_compile probes).
+string(REGEX REPLACE "-wasi$" "-wasip1" _ycxx_wasm_compiler_target "${YCXX_WASM_TARGET}")
+set(CMAKE_C_COMPILER_TARGET "${_ycxx_wasm_compiler_target}")
+set(CMAKE_CXX_COMPILER_TARGET "${_ycxx_wasm_compiler_target}")
 
 # Cross-compilation compiler/feature checks compile to static libraries so bare-metal targets
 # and targets without linkable builtins can configure cleanly.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 if(NOT "${YCXX_WASI_BUILTINS}" STREQUAL "")
-  if(NOT EXISTS "${YCXX_WASI_BUILTINS}")
-    message(FATAL_ERROR "ycxx-wasm-toolchain: YCXX_WASI_BUILTINS '${YCXX_WASI_BUILTINS}' does not exist")
+  if(NOT EXISTS "${YCXX_WASI_BUILTINS}" OR IS_DIRECTORY "${YCXX_WASI_BUILTINS}")
+    message(FATAL_ERROR "ycxx-wasm-toolchain: YCXX_WASI_BUILTINS '${YCXX_WASI_BUILTINS}' is not an existing file")
   endif()
   string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " -nodefaultlibs")
   if(CMAKE_SYSTEM_NAME STREQUAL "WASI" AND NOT "${YCXX_WASI_SYSROOT}" STREQUAL "")

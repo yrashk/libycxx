@@ -1,5 +1,6 @@
 // libycxx ABI runtime: a typed allocation error for the exception-disabled scheduler,
-// including when its translation unit also lacks RTTI. This TU is built with both enabled.
+// including when its translation unit also lacks RTTI. This TU is always built with RTTI
+// (and with exceptions when YCXX_EXCEPTIONS=ON).
 #include <exception>
 #include <new>
 #include <ycxx/core/error.hpp>

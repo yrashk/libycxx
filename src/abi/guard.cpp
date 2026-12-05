@@ -117,7 +117,7 @@ struct guard_ops<4> {
       if (initializing_here(__g))
         std::terminate();
       if (cur == __busy &&
-          !__atomic_compare_exchange_n(__g, &cur, busy_waiters, false, __ATOMIC_RELAXED, __ATOMIC_ACQUIRE))
+          !__atomic_compare_exchange_n(__g, &cur, busy_waiters, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
         continue;
       ycxx_pal_wait(__g, busy_waiters);
     }

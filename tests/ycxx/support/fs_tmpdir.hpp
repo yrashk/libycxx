@@ -11,6 +11,7 @@
 #  include <dirent.h>
 #  include <errno.h>
 #  include <sys/stat.h>
+#  include <vector>
 #else
 #  include <ftw.h>
 #endif
@@ -65,18 +66,21 @@ public:
 private:
 #ifdef __wasi__
   static void rm_tree(const std::string& dir) {
+    std::vector<std::string> children;
     if (DIR* d = opendir(dir.c_str())) {
       while (struct dirent* ent = readdir(d)) {
         if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0)
           continue;
-        std::string child = dir + "/" + ent->d_name;
-        struct stat st{};
-        if (lstat(child.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
-          rm_tree(child);
-        else
-          unlink(child.c_str());
+        children.push_back(dir + "/" + ent->d_name);
       }
       closedir(d);
+    }
+    for (const std::string& child : children) {
+      struct stat st{};
+      if (lstat(child.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
+        rm_tree(child);
+      else
+        unlink(child.c_str());
     }
     rmdir(dir.c_str());
   }

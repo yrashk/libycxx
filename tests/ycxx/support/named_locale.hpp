@@ -45,9 +45,14 @@ inline const char* require_locale(const char* name) {
 // Runs f() with the calling thread's C locale set to name; returns what f returns.
 template <class F>
 auto in_c_locale(const char* name, F f) {
+  if (!c_has_locale(name)) {
+    printf("UNSUPPORTED: named locale %s not installed\n", name ? name : "(null)");
+    fflush(stdout);
+    _exit(77);
+  }
   locale_t l = newlocale(LC_ALL_MASK, name, (locale_t)0);
   if (l == (locale_t)0) {
-    printf("UNSUPPORTED: named locale %s not installed\n", name);
+    printf("UNSUPPORTED: named locale %s not installed\n", name ? name : "(null)");
     fflush(stdout);
     _exit(77);
   }

@@ -269,6 +269,10 @@ MACROS = {"cwchar": version_macro("WCHAR") + [
               "#elif YCXX_TARGET_WASI",
               "// wasi-libc defines WEOF as unsigned int while wint_t is int; C23 7.31.1 requires type wint_t.",
               "#  undef WEOF", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))", "#endif", ""],
+          "cwctype": [
+              "#if YCXX_TARGET_WASI",
+              "// wasi-libc's <wctype.h> defines WEOF as unsigned int while wint_t is int; C23 7.30.1 requires type wint_t.",
+              "#  undef WEOF", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))", "#endif", ""],
           "cuchar": version_macro("UCHAR"), "cstring": version_macro("STRING"),
           "cstdio": version_macro("STDIO") + [
               "// _PRINTF_NAN_LEN_MAX (C23 7.23.1), for a C library that does not define it: the longest NaN",

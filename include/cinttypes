@@ -57,6 +57,44 @@ static_assert(__is_any_of<std::uint_least64_t, std::uint64_t> && __is_any_of<std
 #  define SCNbMAX "jb"
 #  define PRIbPTR "lb"
 #  define SCNbPTR "lb"
+#elif _YCXX_TARGET_WASI && !defined(PRIb8)
+namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __detail {
+static_assert(__is_any_of<std::uint8_t, unsigned char> && __is_any_of<std::uint16_t, unsigned short> &&
+              __is_any_of<std::uint32_t, unsigned> && __is_any_of<std::uint64_t, unsigned long long> &&
+              __is_any_of<std::uintptr_t, unsigned long>);
+static_assert(__is_any_of<std::uint_least8_t, std::uint8_t> && __is_any_of<std::uint_fast8_t, std::uint8_t>);
+static_assert(__is_any_of<std::uint_least16_t, std::uint16_t> && __is_any_of<std::uint_fast16_t, unsigned>);
+static_assert(__is_any_of<std::uint_least32_t, std::uint32_t> && __is_any_of<std::uint_fast32_t, std::uint32_t>);
+static_assert(__is_any_of<std::uint_least64_t, std::uint64_t> && __is_any_of<std::uint_fast64_t, std::uint64_t>);
+}} // namespace __ycxx::__detail
+#  define PRIb8 "hhb"
+#  define SCNb8 "hhb"
+#  define PRIbLEAST8 "hhb"
+#  define SCNbLEAST8 "hhb"
+#  define PRIbFAST8 "hhb"
+#  define SCNbFAST8 "hhb"
+#  define PRIb16 "hb"
+#  define SCNb16 "hb"
+#  define PRIbLEAST16 "hb"
+#  define SCNbLEAST16 "hb"
+#  define PRIbFAST16 "b"
+#  define SCNbFAST16 "b"
+#  define PRIb32 "b"
+#  define SCNb32 "b"
+#  define PRIbLEAST32 "b"
+#  define SCNbLEAST32 "b"
+#  define PRIbFAST32 "b"
+#  define SCNbFAST32 "b"
+#  define PRIb64 "llb"
+#  define SCNb64 "llb"
+#  define PRIbLEAST64 "llb"
+#  define SCNbLEAST64 "llb"
+#  define PRIbFAST64 "llb"
+#  define SCNbFAST64 "llb"
+#  define PRIbMAX "jb"
+#  define SCNbMAX "jb"
+#  define PRIbPTR "lb"
+#  define SCNbPTR "lb"
 #endif
 
 namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] std { inline namespace __y1 {

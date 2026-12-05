@@ -433,6 +433,10 @@ inline constexpr unsigned long __mbstate_align = __darwin ? 8 : 4;
 // standard type has its format): glibc does (2.26 and later); Darwin and WASI do not, so there
 // libycxx's own implementations compute float128_t at run time too (ycxx/core/cmath_impl.hpp).
 inline constexpr bool __c_math_float128 = !__darwin && !__wasi;
+// Whether the C library's libm implements long double at full precision: wasi-libc's *l
+// functions truncate binary128 long double to double, so on WASI libycxx's own soft
+// implementations compute long double at run time too (ycxx/core/cmath_impl.hpp).
+inline constexpr bool __c_math_long_double = !__wasi;
 // Whether init_priority orders static initialization across object files (_YCXX_HAS_INIT_PRIORITY).
 inline constexpr bool __init_priority = _YCXX_HAS_INIT_PRIORITY;
 // Clang's Apple arm64 C++ ABI marks a type_info whose object may be duplicated across linked

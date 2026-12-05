@@ -259,8 +259,10 @@ class Names:
         self.avoid_re = [re.compile(w[3:] + r"\Z") for ws in avoid.values() for w in ws if w.startswith("re:")]
         self._cache = {}
         # Names an earlier run renamed that the allow-list now names (a standard name the lists
-        # missed): their new spellings are turned back.
-        self.restore = {self.new_name(w): w for w in self.recorded if self.kind(w) is not None}
+        # missed): their new spellings are turned back. User-facing names (such as `ycxx` for
+        # <ycxx/functional.hpp>) are excluded so libycxx's internal `__ycxx` namespace is kept.
+        self.restore = {self.new_name(w): w for w in self.recorded
+                        if self.kind(w) is not None and self.kind(w) != "user"}
         self.recorded -= set(self.restore.values())
 
     def kind(self, w):

@@ -696,6 +696,22 @@ endif()
 # compiles in shared mode, YCXX_SHARED); ycxx::ycxx is the default kind's. Each records its kind in
 # the interface property YCXX_LINKAGE, which must agree across an image's dependencies: CMake stops
 # a target that links both (COMPATIBLE_INTERFACE_STRING).
+set(_ycxx_wasi_printscan_ld OFF)
+if(YCXX_PAL STREQUAL "wasi" AND _ycxx_clib)
+  set(_ycxx_ps_probe "${CMAKE_CXX_COMPILER}")
+  if(CMAKE_CXX_COMPILER_TARGET)
+    list(APPEND _ycxx_ps_probe "--target=${CMAKE_CXX_COMPILER_TARGET}")
+  endif()
+  if(CMAKE_SYSROOT)
+    list(APPEND _ycxx_ps_probe "--sysroot=${CMAKE_SYSROOT}")
+  endif()
+  execute_process(COMMAND ${_ycxx_ps_probe} -print-file-name=libc-printscan-long-double.a
+                  OUTPUT_VARIABLE _ycxx_ps_lib OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(IS_ABSOLUTE "${_ycxx_ps_lib}" AND EXISTS "${_ycxx_ps_lib}")
+    set(_ycxx_wasi_printscan_ld ON)
+  endif()
+endif()
+
 function(_ycxx_consumer_target target linkage)
   add_library(${target} INTERFACE)
   set_target_properties(${target} PROPERTIES EXPORT_NAME ${linkage} INTERFACE_YCXX_LINKAGE ${linkage}
@@ -710,9 +726,13 @@ function(_ycxx_consumer_target target linkage)
     target_compile_definitions(${target} INTERFACE YCXX_SHARED)
   endif()
   # <cmath> calls the C library's math functions at run time; libm is separate from libc on
-  # glibc and musl (on Darwin it is part of libSystem).
+  # glibc and musl (on Darwin it is part of libSystem). On WASI, wasi-libc places long double
+  # printf/scanf support (needed by strfroml and %Lg) in libc-printscan-long-double.a.
   if(NOT APPLE AND _ycxx_clib)
     target_link_libraries(${target} INTERFACE m)
+    if(_ycxx_wasi_printscan_ld)
+      target_link_libraries(${target} INTERFACE c-printscan-long-double)
+    endif()
   endif()
   # -shared-libgcc: one unwinder per process. glibc's pthread_exit/pthread_cancel unwind through
   # libgcc_s.so; a second, static copy (libgcc_eh) used by the personality routine would abort.

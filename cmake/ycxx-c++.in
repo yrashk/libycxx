@@ -67,7 +67,15 @@ done
 
 if [ -n '@YCXX_W_WASM@' ]; then
   # wasm-ld searches archives repeatedly by itself and rejects --start-group/--end-group.
+  # WASI has no libatomic, and libycxx's <atomic> needs none (DECISIONS §3): drop -latomic.
   group_begin= group_end= libgcc=
+  case " $* " in
+    *" -latomic "*)
+      for a in "$@"; do
+        shift
+        [ "$a" = -latomic ] || set -- "$@" "$a"
+      done ;;
+  esac
 elif [ "$(uname -s)" = Darwin ]; then
   # Apple's linker searches archives repeatedly by itself; unwinding is libSystem's.
   group_begin= group_end= libgcc=

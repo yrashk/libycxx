@@ -168,6 +168,23 @@ set(CMAKE_CXX_COMPILER_TARGET "${_ycxx_wasm_compiler_target}")
 # and targets without linkable builtins can configure cleanly.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "WASI" AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+  if(DEFINED ENV{YCXX_WASMTIME} AND NOT "$ENV{YCXX_WASMTIME}" STREQUAL "")
+    set(_ycxx_wasm_emulator "$ENV{YCXX_WASMTIME}")
+  else()
+    find_program(_ycxx_wasm_emulator NAMES wasmtime NO_CMAKE_FIND_ROOT_PATH)
+  endif()
+  if(_ycxx_wasm_emulator)
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "wasm64")
+      set(CMAKE_CROSSCOMPILING_EMULATOR "${_ycxx_wasm_emulator};-W;memory64=y" CACHE STRING
+          "Emulator for WebAssembly targets")
+    else()
+      set(CMAKE_CROSSCOMPILING_EMULATOR "${_ycxx_wasm_emulator}" CACHE STRING
+          "Emulator for WebAssembly targets")
+    endif()
+  endif()
+endif()
+
 if(NOT "${YCXX_WASI_BUILTINS}" STREQUAL "")
   if(NOT EXISTS "${YCXX_WASI_BUILTINS}" OR IS_DIRECTORY "${YCXX_WASI_BUILTINS}")
     message(FATAL_ERROR "ycxx-wasm-toolchain: YCXX_WASI_BUILTINS '${YCXX_WASI_BUILTINS}' is not an existing file")

@@ -34,7 +34,7 @@ set_property(CACHE YCXX_WASM_TARGET PROPERTY STRINGS
 if(NOT DEFINED YCXX_WASI_SYSROOT)
   if(DEFINED ENV{YCXX_WASI_SYSROOT} AND NOT "$ENV{YCXX_WASI_SYSROOT}" STREQUAL "")
     set(_ycxx_wasi_sysroot_default "$ENV{YCXX_WASI_SYSROOT}")
-  elseif(DEFINED ENV{WASI_SYSROOT} AND NOT "$ENV{WASI_SYSROOT}" STREQUAL "")
+  elseif(YCXX_WASM_TARGET MATCHES "^wasm32" AND DEFINED ENV{WASI_SYSROOT} AND NOT "$ENV{WASI_SYSROOT}" STREQUAL "")
     set(_ycxx_wasi_sysroot_default "$ENV{WASI_SYSROOT}")
   else()
     set(_ycxx_wasi_sysroot_default "")

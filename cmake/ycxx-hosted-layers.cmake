@@ -23,6 +23,8 @@ set(YCXX_ALL_HOSTED_LAYERS abort memory console clock threads random files envir
 set(_ycxx_selectable_layers abort memory console clock threads random files environment debug clib)
 # The layers YCXX_PAL=wasi provides (src/pal/wasi).
 set(_ycxx_wasi_layers abort memory console clock random environment clib)
+# The layers YCXX_PAL=wasi provides without a C library (src/pal/wasi/raw).
+set(_ycxx_wasi_raw_layers abort memory console clock random environment)
 
 # ycxx_hosted_layers_select(<out_layers_var>): validates YCXX_PAL and YCXX_HOSTED_LAYERS and sets
 # the selected layers ('abort' added) in the caller's scope.
@@ -39,7 +41,12 @@ function(ycxx_hosted_layers_select out_var)
       message(FATAL_ERROR "libycxx: YCXX_FREESTANDING_RUNTIME applies to YCXX_PAL=posix only")
     endif()
     if("${YCXX_HOSTED_LAYERS}" STREQUAL "")
-      set(layers ${_ycxx_wasi_layers})
+      if((CMAKE_SYSTEM_PROCESSOR STREQUAL "wasm64" OR CMAKE_CXX_COMPILER_TARGET MATCHES "^wasm64")
+         AND "${CMAKE_SYSROOT}" STREQUAL "")
+        set(layers ${_ycxx_wasi_raw_layers})
+      else()
+        set(layers ${_ycxx_wasi_layers})
+      endif()
     else()
       set(layers abort)
       foreach(l IN LISTS YCXX_HOSTED_LAYERS)

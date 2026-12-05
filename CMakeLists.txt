@@ -37,7 +37,7 @@ set(YCXX_PAL "${_ycxx_pal_default}" CACHE STRING
     "Platform layer: posix (every hosted layer, from src/pal/posix), wasi (WASI preview 1, from src/pal/wasi), or none (the integrator provides the layers of YCXX_HOSTED_LAYERS)")
 set_property(CACHE YCXX_PAL PROPERTY STRINGS posix wasi none)
 set(YCXX_HOSTED_LAYERS "" CACHE STRING
-    "YCXX_PAL=none|wasi: the hosted layers to enable (abort memory console clock threads random files environment debug clib; abort is implied; YCXX_PAL=wasi defaults to abort memory console clock random environment clib)")
+    "YCXX_PAL=none|wasi: the hosted layers to enable (abort memory console clock threads random files environment debug clib; abort is implied; YCXX_PAL=wasi defaults to abort memory console clock random environment clib, omitting clib on wasm64 without a sysroot)")
 # The kinds of library built (DECISIONS §20.2): the static archives (libycxx.a, libycxx-abi.a), the
 # shared library (libycxx.so.0.<minor> / libycxx.0.<minor>.dylib with libycxx_nonshared.a), or both.
 # With both, the unqualified consumers (ycxx::ycxx, ycxx-c++, libycxx.pc) link statically.
@@ -143,6 +143,10 @@ if(NOT "clib" IN_LIST _ycxx_layers)
                   OUTPUT_VARIABLE _ycxx_compiler_include OUTPUT_STRIP_TRAILING_WHITESPACE)
   target_compile_options(ycxx_headers INTERFACE
     "$<$<COMPILE_LANGUAGE:CXX>:-ffreestanding;-nostdinc;SHELL:-isystem ${_ycxx_compiler_include}>")
+  if(YCXX_PAL STREQUAL "wasi")
+    execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=include
+                    OUTPUT_VARIABLE _ycxx_c_compiler_include OUTPUT_STRIP_TRAILING_WHITESPACE)
+  endif()
 else()
   set(_ycxx_clib ON)
 endif()
@@ -252,21 +256,26 @@ if(YCXX_PAL STREQUAL "posix")
 else()
   set(YCXX_LIBRARY_SOURCES ${YCXX_RUNTIME_SOURCES})
   if(YCXX_PAL STREQUAL "wasi")
-    list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal.c)
+    if(_ycxx_clib)
+      set(_ycxx_wasi_pal_dir src/pal/wasi)
+    else()
+      set(_ycxx_wasi_pal_dir src/pal/wasi/raw)
+    endif()
+    list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal.c)
     if("memory" IN_LIST _ycxx_layers)
-      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_memory.c)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_memory.c)
     endif()
     if("console" IN_LIST _ycxx_layers)
-      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_console.c)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_console.c)
     endif()
     if("clock" IN_LIST _ycxx_layers)
-      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_clock.c)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_clock.c)
     endif()
     if("random" IN_LIST _ycxx_layers)
-      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_random.c)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_random.c)
     endif()
     if("environment" IN_LIST _ycxx_layers)
-      list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/pal_env.c)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_env.c)
     endif()
   endif()
   if(_ycxx_clib)
@@ -277,9 +286,9 @@ else()
       list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_STDIO_FILE_SOURCES})
     endif()
   else()
-    # Without the C library: <format>'s L option with the classic locale's values; standard
-    # output through the console layer.
-    list(APPEND YCXX_LIBRARY_SOURCES src/hosted/format_classic.cpp)
+    # Without the C library: <format>'s L option with the classic locale's values;
+    # std::text_encoding::environment through the PAL; standard output through the console layer.
+    list(APPEND YCXX_LIBRARY_SOURCES src/hosted/format_classic.cpp src/hosted/text_encoding_env.cpp)
     if("console" IN_LIST _ycxx_layers)
       list(APPEND YCXX_LIBRARY_SOURCES src/hosted/print_console.cpp)
     endif()
@@ -462,12 +471,31 @@ if(YCXX_STATIC)
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++26 ${_ycxx_warnings}>
     $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<BOOL:${YCXX_EXCEPTIONS}>>>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:C>:${_ycxx_warnings}>)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    target_compile_options(ycxx PRIVATE
+      "$<$<COMPILE_LANGUAGE:C>:-ffreestanding;-nostdinc;SHELL:-isystem ${_ycxx_c_compiler_include}>")
+  endif()
   add_library(ycxx_abi STATIC ${YCXX_ABI_SOURCES})
   ycxx_add_module_units(ycxx_abi NO_STD SOURCES ${YCXX_ABI_SOURCES})
   set_target_properties(ycxx_abi PROPERTIES OUTPUT_NAME ycxx-abi EXPORT_NAME abi)
   target_link_libraries(ycxx_abi PRIVATE ycxx_headers)
   target_compile_options(ycxx_abi PRIVATE -std=c++26 ${_ycxx_warnings})
   target_include_directories(ycxx_abi PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    add_library(ycxx_wasi_crt STATIC
+      src/pal/wasi/raw/crt_start.c
+      src/pal/wasi/raw/crt_atexit.c
+      src/pal/wasi/raw/crt_mem.c
+      src/pal/wasi/raw/crt_int128.c)
+    set_target_properties(ycxx_wasi_crt PROPERTIES
+      OUTPUT_NAME ycxx-wasi-crt
+      EXPORT_NAME wasi_crt
+      POSITION_INDEPENDENT_CODE OFF)
+    target_include_directories(ycxx_wasi_crt PRIVATE ${YCXX_INCLUDE})
+    target_compile_options(ycxx_wasi_crt PRIVATE
+      -ffreestanding -nostdinc "SHELL:-isystem ${_ycxx_c_compiler_include}" ${_ycxx_warnings})
+    set_source_files_properties(src/pal/wasi/raw/crt_mem.c PROPERTIES COMPILE_OPTIONS -fno-builtin)
+  endif()
 endif()
 
 # ---- Sanitizer builds (YCXX_SANITIZE): libycxx itself instrumented ----
@@ -718,6 +746,9 @@ function(_ycxx_consumer_target target linkage)
                         COMPATIBLE_INTERFACE_STRING YCXX_LINKAGE)
   if(linkage STREQUAL "static")
     target_link_libraries(${target} INTERFACE ycxx_headers ycxx)
+    if(TARGET ycxx_wasi_crt)
+      target_link_libraries(${target} INTERFACE ycxx_wasi_crt)
+    endif()
     if(NOT YCXX_EXCEPTIONS)
       target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
     endif()
@@ -736,8 +767,12 @@ function(_ycxx_consumer_target target linkage)
   endif()
   # -shared-libgcc: one unwinder per process. glibc's pthread_exit/pthread_cancel unwind through
   # libgcc_s.so; a second, static copy (libgcc_eh) used by the personality routine would abort.
-  target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib++>
-                      $<$<AND:$<LINK_LANGUAGE:CXX>,$<PLATFORM_ID:Linux>>:-shared-libgcc>)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib> LINKER:--entry=_start)
+  else()
+    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib++>
+                        $<$<AND:$<LINK_LANGUAGE:CXX>,$<PLATFORM_ID:Linux>>:-shared-libgcc>)
+  endif()
   # An instrumented libycxx needs its sanitizers' runtimes in the program.
   if(YCXX_SANITIZE)
     target_link_options(${target} INTERFACE -fsanitize=${YCXX_SANITIZE})
@@ -913,6 +948,9 @@ add_library(ycxx::headers ALIAS ycxx_headers)
 if(YCXX_STATIC)
   add_library(ycxx::core ALIAS ycxx)
   add_library(ycxx::abi ALIAS ycxx_abi)
+  if(TARGET ycxx_wasi_crt)
+    add_library(ycxx::wasi_crt ALIAS ycxx_wasi_crt)
+  endif()
 endif()
 if(YCXX_SHARED)
   add_library(ycxx::shared_library ALIAS ycxx_so)
@@ -929,6 +967,9 @@ if(YCXX_INSTALL)
   set(_ycxx_installed ycxx_headers ycxx_ycxx ${_ycxx_consumer_targets})
   if(YCXX_STATIC)
     list(APPEND _ycxx_installed ycxx ycxx_abi)
+    if(TARGET ycxx_wasi_crt)
+      list(APPEND _ycxx_installed ycxx_wasi_crt)
+    endif()
   endif()
   if(YCXX_SHARED)
     list(APPEND _ycxx_installed ycxx_nonshared)

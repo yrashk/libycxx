@@ -33,6 +33,9 @@ target='@YCXX_W_TARGET@'
 sysroot='@YCXX_W_SYSROOT@'
 builtins='@YCXX_W_BUILTINS@'
 libm='@YCXX_W_LIBM@'
+freestanding='@YCXX_W_FREESTANDING@'
+compiler_include='@YCXX_W_COMPILER_INCLUDE@'
+wasi_crt='@YCXX_W_WASI_CRT@'
 
 extra=
 # Hidden visibility (DECISIONS §2): GCC's -Wattributes warning about program classes with a member
@@ -104,6 +107,8 @@ for a in "$@"; do
 done
 link=1
 for a in "$@"; do case $a in -c|-S|-E|-fsyntax-only|-M|-MM|--precompile) link=0 ;; esac; done
+fs_flags=
+[ -n "$freestanding" ] && fs_flags='-ffreestanding -nostdinc'
 if [ $link = 1 ] && [ $linkage = shared ]; then
   # The shared library by its soname's file, and each image's part of it (libycxx_nonshared.a).
   rpath=-Wl,-rpath,$libdir
@@ -113,16 +118,23 @@ if [ $link = 1 ] && [ $linkage = shared ]; then
     -nostdlib++ @YCXX_W_LINK_OPTIONS@ "$libdir/@YCXX_W_SONAME@" "$libdir/libycxx_nonshared.a" ${rpath:+"$rpath"} $libm $libgcc
 elif [ $link = 1 ]; then
   module_archive='@YCXX_W_STATIC_MODULE_ARCHIVE@'
+  stdlib_flag=-nostdlib++
+  entry_flag=
   nodefaultlibs=
   libc=
-  if [ -n "$builtins" ]; then
+  if [ -n "$wasi_crt" ]; then
+    stdlib_flag=-nostdlib
+    entry_flag=-Wl,--entry=_start
+  elif [ -n "$builtins" ]; then
     nodefaultlibs=-nodefaultlibs
     [ -n "$libm" ] && libc=-lc
   fi
   exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra \
-    -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ @YCXX_W_INCLUDES@ "$@" \
-    -nostdlib++ $nodefaultlibs @YCXX_W_LINK_OPTIONS@ $group_begin "$libdir/libycxx.a" "$libdir/libycxx-abi.a" \
-    ${module_archive:+"$libdir/$module_archive"} $group_end $libm $libgcc $libc ${builtins:+"$builtins"}
+    -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $fs_flags @YCXX_W_INCLUDES@ \
+    ${compiler_include:+-isystem} ${compiler_include:+"$compiler_include"} "$@" \
+    $stdlib_flag $entry_flag $nodefaultlibs @YCXX_W_LINK_OPTIONS@ $group_begin "$libdir/libycxx.a" "$libdir/libycxx-abi.a" \
+    ${module_archive:+"$libdir/$module_archive"} ${wasi_crt:+"$libdir/$wasi_crt"} $group_end $libm $libgcc $libc ${builtins:+"$builtins"}
 fi
 exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra \
-  -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $mode @YCXX_W_INCLUDES@ "$@"
+  -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $fs_flags $mode @YCXX_W_INCLUDES@ \
+  ${compiler_include:+-isystem} ${compiler_include:+"$compiler_include"} "$@"

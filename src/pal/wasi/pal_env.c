@@ -18,7 +18,7 @@ int ycxx_pal_error_message(int ev, char* buf, ycxx_pal_size n) {
   // truncated string when the buffer is too small for a known errno.
   if ((r != 0 && r != ERANGE) ||
       (ev != 0 &&
-       (ev < 0 || (n >= 8 ? strcmp(buf, "Success") == 0
+       (ev < 0 || (n >= 8 ? (r == 0 && strcmp(buf, "Success") == 0)
                           : (strerror_r(ev, tmp, sizeof tmp) == 0 && strcmp(tmp, "Success") == 0))))) {
     snprintf(buf, n, "Unknown error %d", ev);
   } else {

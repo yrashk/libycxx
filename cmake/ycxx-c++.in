@@ -42,12 +42,12 @@ extra=
 gcc_install_dir='@YCXX_W_GCC_INSTALL_DIR@'
 [ $family = clang ] && [ -n "$gcc_install_dir" ] && extra="--gcc-install-dir=$gcc_install_dir"
 
-# Queries of the compiler itself (version, search directories, target): nothing to add.
+# Queries of the compiler itself (version, help, search directories, target) and empty
+# invocations: nothing to add.
 query=1
-[ $# = 0 ] && query=0
 for a in "$@"; do
   case $a in
-    --version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
+    -v|--help|--version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
     *) query=0; break ;;
   esac
 done

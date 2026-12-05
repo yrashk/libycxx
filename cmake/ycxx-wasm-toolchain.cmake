@@ -74,18 +74,20 @@ else()
   set(CMAKE_SYSTEM_NAME Generic)
 endif()
 
-# Search target libraries/headers only inside the sysroot, and host tools only on the host.
+# Search target libraries/headers only inside root paths, packages in root and prefix paths,
+# and host tools only on the host.
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 
 if(NOT "${YCXX_WASI_SYSROOT}" STREQUAL "")
   if(NOT IS_DIRECTORY "${YCXX_WASI_SYSROOT}")
     message(FATAL_ERROR "ycxx-wasm-toolchain: YCXX_WASI_SYSROOT '${YCXX_WASI_SYSROOT}' is not a directory")
   endif()
   set(CMAKE_SYSROOT "${YCXX_WASI_SYSROOT}")
-  set(CMAKE_FIND_ROOT_PATH "${YCXX_WASI_SYSROOT}")
+  list(APPEND CMAKE_FIND_ROOT_PATH "${YCXX_WASI_SYSROOT}")
+  list(REMOVE_DUPLICATES CMAKE_FIND_ROOT_PATH)
 endif()
 
 # Discover host Clang and LLVM binutils (always bypassing CMAKE_FIND_ROOT_PATH).

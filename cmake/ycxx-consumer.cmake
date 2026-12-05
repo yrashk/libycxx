@@ -175,10 +175,9 @@ function(ycxx_consumer_files link_options)
 # nothing of libycxx; pass external WebAssembly compiler-rt builtins at link time.
 # $YCXX_CC: run this compiler instead.
 query=1
-[ $# = 0 ] && query=0
 for a in "$@"; do
   case $a in
-    --version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
+    -v|--help|--version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
     *) query=0; break ;;
   esac
 done

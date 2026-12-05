@@ -1281,7 +1281,7 @@ struct __completion_signatures_error : std::exception {
 template <class... _Info>
 struct __completion_signatures_error<__dependent_sigs, _Info...> : std::execution::dependent_sender_error {};
 
-void __sender_type_error_without_exceptions() noexcept; // never defined: makes the call non-constant
+[[noreturn]] void __sender_type_error_without_exceptions() noexcept; // never defined: makes the call non-constant
 
 template <class _What, class... _Info>
 [[noreturn]] consteval void __report_sigs_error() {

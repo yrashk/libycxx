@@ -169,6 +169,9 @@ constexpr _Cp __soft(_Cp __x, _Cp y = _Cp()) noexcept {
   else return __fpm::__fp_pow(__x, y);
 }
 
+long double __soft_ld(op __op, long double __x, long double __y) noexcept;
+long double __soft_sqrt_ld(long double __x) noexcept;
+
 template <op _Fp, class _Tp>
 constexpr _Tp __transcendental(_Tp __x, _Tp y = _Tp()) noexcept {
   using _Cp = __carrier_t<_Tp>;
@@ -182,6 +185,8 @@ constexpr _Tp __transcendental(_Tp __x, _Tp y = _Tp()) noexcept {
   } else {
     if constexpr (__ycxx::__detail::__cm::__libm_carrier<_Tp>)
       return __ycxx::__detail::__cm::narrow<_Tp>(__ycxx::__detail::__cm::__y_builtin<_Fp, _Cp>(static_cast<_Cp>(__x), static_cast<_Cp>(y)));
+    else if constexpr (__cfg::__hosted && !__cfg::__c_math_long_double && __is_same(_Cp, long double))
+      return __ycxx::__detail::__cm::narrow<_Tp>(__ycxx::__detail::__cm::__soft_ld(_Fp, static_cast<long double>(__x), static_cast<long double>(y)));
   }
   return __ycxx::__detail::__cm::narrow<_Tp>(__ycxx::__detail::__cm::__soft<_Fp, _Cp>(static_cast<_Cp>(__x), static_cast<_Cp>(y)));
 }
@@ -202,6 +207,8 @@ constexpr _Tp sqrt(_Tp __x) noexcept {
   if !consteval {
     if constexpr (__ycxx::__detail::__cm::__libm_carrier<_Tp>) {
       return static_cast<_Tp>(__ycxx::__detail::__fpm::__bi::sqrt<_Cp>(static_cast<_Cp>(__x))); // double rounding innocuous
+    } else if constexpr (__cfg::__hosted && !__cfg::__c_math_long_double && __is_same(_Cp, long double)) {
+      return static_cast<_Tp>(__ycxx::__detail::__cm::__soft_sqrt_ld(static_cast<long double>(__x)));
     }
   }
   return __ycxx::__detail::__fpm::__fp_sqrt(__x);

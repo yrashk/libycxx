@@ -13,6 +13,7 @@
 // the main thread through a promise ([futures.promise] set_exception).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <condition_variable>
 #include <future>

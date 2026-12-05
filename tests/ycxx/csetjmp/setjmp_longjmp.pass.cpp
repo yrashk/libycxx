@@ -4,6 +4,7 @@
 // function containing setjmp that are volatile keep their values), restricted by /2 to jumps
 // that would not run non-trivial destructors if replaced by throw/catch: only trivially
 // destructible objects live between the setjmp and longjmp here. __STDC_VERSION_SETJMP_H__.
+// REQUIRES: csetjmp
 #include <csetjmp>
 #include <type_traits>
 #include "check.hpp"

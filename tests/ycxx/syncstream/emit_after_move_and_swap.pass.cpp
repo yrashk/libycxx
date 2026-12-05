@@ -13,6 +13,7 @@
 // move-assign and swap (between targets) before emitting; every line arrives whole and no two
 // transfers to the same target overlap.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <chrono>
 #include <mutex>

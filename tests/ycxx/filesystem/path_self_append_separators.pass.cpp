@@ -11,6 +11,7 @@
 // in its iteration": for "//net" (root-directory "//", filename "net") that is "//".
 // [fs.path.generic]/4: whether a leading "//" starts a root-name is implementation-defined, so
 // those checks only apply when has_root_name() is false.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <string_view>

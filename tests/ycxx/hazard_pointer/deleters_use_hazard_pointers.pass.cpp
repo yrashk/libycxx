@@ -17,6 +17,7 @@
 //     retired is not reclaimed during that protection epoch, also when the hazard pointer was
 //     made, and the object retired, inside a deleter.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <hazard_pointer>
 #include <atomic>
 #include <thread>

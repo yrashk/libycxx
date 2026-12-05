@@ -8,6 +8,7 @@
 // the threads interleave.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <exception>
 #include <stdexcept>
 #include <string>

@@ -19,6 +19,7 @@
 //     thread until finish() has been called and the queue is empty.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <exception>
 #include <execution>
 #include <optional>

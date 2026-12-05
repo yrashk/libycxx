@@ -1,6 +1,16 @@
 # Lit features every default run of tests/ycxx has (tests/ycxx/lit.cfg.py), for the test ratchet
 # (tools/trust/check-ratchet, DECISIONS §6.10): a `REQUIRES:` that names only these skips no
 # default run, so it is not a weakening. One feature per line, then why it is always there.
-exceptions   #167 present unless -fno-exceptions is given
-rtti         #167 present unless -fno-rtti is given
-libycxx      #167 present unless the run tests a reference library
+exceptions             #167 present unless -fno-exceptions is given
+rtti                   #167 present unless -fno-rtti is given
+libycxx                #167 present unless the run tests a reference library
+threads                #175 present on hosted POSIX targets (absent on single-threaded WASI)
+filesystem             #175 present on hosted POSIX targets (absent on WASI preview 1)
+tzdb                   #175 present on hosted POSIX targets (absent on WASI preview 1)
+stacktrace             #175 present on hosted POSIX targets (absent on WebAssembly)
+posix-process          #175 present on hosted POSIX targets (fork/exec/wait/pipe; absent on WASI)
+shared-libs            #175 present on hosted POSIX targets (shared objects; absent on WASI)
+csetjmp                #175 present on hosted POSIX targets (opt-in only in wasi-libc)
+csignal                #175 present on hosted POSIX targets (opt-in only in wasi-libc)
+fenv-rounding          #175 present on hosted POSIX targets (Wasm has round-to-nearest-even only)
+freestanding-in-hosted #175 present on YCXX_PAL=posix (YCXX_PAL=wasi enforces hosted_layers.hpp clib match)

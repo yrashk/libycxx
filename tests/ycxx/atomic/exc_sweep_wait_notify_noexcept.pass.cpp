@@ -16,6 +16,7 @@
 // allocation) that changes the value and notifies while the main thread waits.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <memory>
 #include <thread>

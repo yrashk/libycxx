@@ -16,6 +16,8 @@
 //     exception").
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstdlib>
 #include <exception>
 #include <future>

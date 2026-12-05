@@ -34,6 +34,7 @@
 // A failed call is then repeated with no allocation failure, and must give the exact result.
 // Each run's operator new blocks are balanced (no leak).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <chrono>
 #include <filesystem>
 #include <string>

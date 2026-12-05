@@ -1,6 +1,7 @@
 // [std.modules]/2: `import std;` provides threads, synchronization, atomics and futures.
 // MODULES: std
 // FLAGS: -pthread
+// REQUIRES: threads
 import std;
 #include "module_check.hpp"
 

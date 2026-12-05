@@ -13,6 +13,7 @@
 // "UTC", "TAI" or "GPS", %z an offset of 0; a leap second formats with 60 seconds; TAI and GPS
 // dates are those of a sys_time with the epoch shifted. [time.clock.cast.fn]: clock_cast.
 // COUNTERPART: libcxx:time/time.zone/time.zone.leap/.* libstdcxx:std/time/clock/utc/io.cc
+// REQUIRES: tzdb
 #include <chrono>
 #include <array>
 #include <format>

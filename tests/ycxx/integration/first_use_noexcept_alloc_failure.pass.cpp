@@ -32,6 +32,7 @@
 //   noexcept, not equal to thread::id() ([thread.thread.id]/1).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <cstdlib>
 #include <cstring>

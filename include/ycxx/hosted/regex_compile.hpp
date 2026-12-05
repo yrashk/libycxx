@@ -1126,19 +1126,18 @@ class __re_compiler {
   }
 
   // POSIX backtracking programs: the per-node facts the subexpression search uses (re_program).
+  static constexpr std::ptrdiff_t __len_cap = std::ptrdiff_t(1) << (sizeof(std::ptrdiff_t) >= 8 ? 40 : 29);
   static std::ptrdiff_t __len_add(std::ptrdiff_t a, std::ptrdiff_t b) {
-    constexpr std::ptrdiff_t __cap = std::ptrdiff_t(1) << 40;
     if (a < 0 || b < 0)
       return -1;
-    return a + b > __cap ? __cap : a + b;
+    return a > __len_cap - b ? __len_cap : a + b;
   }
   static std::ptrdiff_t __len_mul(std::ptrdiff_t a, std::ptrdiff_t __k) { // k < 0: unbounded
-    constexpr std::ptrdiff_t __cap = std::ptrdiff_t(1) << 40;
     if (a == 0 || __k == 0)
       return 0;
     if (a < 0 || __k < 0)
       return -1;
-    return a > __cap / __k ? __cap : a * __k;
+    return a > __len_cap / __k ? __len_cap : a * __k;
   }
   struct __an_state {
     std::vector<int> __pre, __post, __glo, __ghi;

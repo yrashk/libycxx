@@ -10,6 +10,7 @@
 // FLAGS: -fPIC
 // SHARED: ../support/linkage/static_init_use_tu.cpp
 // REQUIRES: exceptions
+// REQUIRES: shared-libs
 #include "../support/linkage/static_init_use.hpp"
 #include <chrono>
 #include <cstdio>

@@ -12,6 +12,8 @@
 // Each mutex type runs in its own child process, so that the mutex is locked before that
 // process's first thread starts.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <chrono>
 #include <condition_variable>

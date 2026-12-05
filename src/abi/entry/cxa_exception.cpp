@@ -35,32 +35,78 @@ asm((__ycxx::__detail::__hide_symbol("__cxa_call_terminate")));
 extern "C" {
 
 void* __cxa_allocate_exception(std::size_t __thrown_size) noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_allocate_exception(__thrown_size);
+#else
+  return __ycxx_abi_allocate_exception(__thrown_size);
+#endif
 }
 void __cxa_free_exception(void* __thrown) noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_free_exception(__thrown);
+#else
+  return __ycxx_abi_free_exception(__thrown);
+#endif
 }
 // (GCC predeclares __cxa_throw with a void* type_info parameter.)
 void __cxa_throw(void* __thrown, void* __tinfo, void (*__dest)(void*)) {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_throw(__thrown, __tinfo, __dest);
+#else
+  return __ycxx_abi_throw(__thrown, __tinfo, __dest);
+#endif
 }
-[[__gnu__::__visibility__("hidden")]] void __cxa_rethrow() { __attribute__((__musttail__)) return __ycxx_abi_rethrow(); }
-void* __cxa_begin_catch(void* __ue) noexcept { __attribute__((__musttail__)) return __ycxx_abi_begin_catch(__ue); }
-void __cxa_end_catch() { __attribute__((__musttail__)) return __ycxx_abi_end_catch(); }
+[[__gnu__::__visibility__("hidden")]] void __cxa_rethrow() {
+#if _YCXX_HAS_MUSTTAIL
+  __attribute__((__musttail__)) return __ycxx_abi_rethrow();
+#else
+  return __ycxx_abi_rethrow();
+#endif
+}
+void* __cxa_begin_catch(void* __ue) noexcept {
+#if _YCXX_HAS_MUSTTAIL
+  __attribute__((__musttail__)) return __ycxx_abi_begin_catch(__ue);
+#else
+  return __ycxx_abi_begin_catch(__ue);
+#endif
+}
+void __cxa_end_catch() {
+#if _YCXX_HAS_MUSTTAIL
+  __attribute__((__musttail__)) return __ycxx_abi_end_catch();
+#else
+  return __ycxx_abi_end_catch();
+#endif
+}
 [[noreturn]] void __cxa_call_unexpected(void* __ue) noexcept { __ycxx_abi_call_unexpected(__ue); }
 [[noreturn]] void __cxa_call_terminate(void* __ue) noexcept { __ycxx_abi_call_terminate(__ue); }
 
 [[__gnu__::__visibility__("hidden")]] void* __cxa_get_exception_ptr(void* __ue) noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_get_exception_ptr(__ue);
+#else
+  return __ycxx_abi_get_exception_ptr(__ue);
+#endif
 }
 [[__gnu__::__visibility__("hidden")]] std::type_info* __cxa_current_exception_type() noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_current_exception_type();
+#else
+  return __ycxx_abi_current_exception_type();
+#endif
 }
 [[__gnu__::__visibility__("hidden")]] void* __cxa_get_globals() noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_get_globals();
+#else
+  return __ycxx_abi_get_globals();
+#endif
 }
 [[__gnu__::__visibility__("hidden")]] void* __cxa_get_globals_fast() noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_get_globals_fast();
+#else
+  return __ycxx_abi_get_globals_fast();
+#endif
 }
 
 } // extern "C"

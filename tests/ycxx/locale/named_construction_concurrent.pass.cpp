@@ -21,6 +21,7 @@
 // After the join, with the global locale set back to classic, the C locale is "C" again. Run
 // under ThreadSanitizer as well.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <locale.h>
 #include <string.h>
 #include <atomic>

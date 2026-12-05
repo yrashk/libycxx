@@ -6,6 +6,7 @@
 //     that was being modified is still a valid object (its native() string can be copied and
 //     the path can be iterated and compared afterwards).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include "exc_new.hpp"

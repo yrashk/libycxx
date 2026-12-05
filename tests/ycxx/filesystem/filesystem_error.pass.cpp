@@ -4,6 +4,7 @@
 // what_arg argument supplied to the constructor. The exact format is unspecified.
 // Implementations should include the system_error::what() string and the pathnames of path1 and
 // path2 in the native format in the returned string."
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

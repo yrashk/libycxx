@@ -29,6 +29,14 @@ case $linkage in
   *) echo "ycxx-c++: YCXX_LINKAGE must be static or shared, not '$linkage'" >&2; exit 2 ;;
 esac
 
+target='@YCXX_W_TARGET@'
+sysroot='@YCXX_W_SYSROOT@'
+builtins='@YCXX_W_BUILTINS@'
+libm='@YCXX_W_LIBM@'
+freestanding='@YCXX_W_FREESTANDING@'
+compiler_include='@YCXX_W_COMPILER_INCLUDE@'
+wasi_crt='@YCXX_W_WASI_CRT@'
+
 extra=
 # Hidden visibility (DECISIONS §2): GCC's -Wattributes warning about program classes with a member
 # or base of a library class type says nothing about the program.
@@ -37,16 +45,16 @@ extra=
 gcc_install_dir='@YCXX_W_GCC_INSTALL_DIR@'
 [ $family = clang ] && [ -n "$gcc_install_dir" ] && extra="--gcc-install-dir=$gcc_install_dir"
 
-# Queries of the compiler itself (version, search directories, target): nothing to add.
+# Queries of the compiler itself (version, help, search directories, target) and empty
+# invocations: nothing to add.
 query=1
-[ $# = 0 ] && query=0
 for a in "$@"; do
   case $a in
-    --version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
+    -v|--help|--version|-dumpversion|-dumpfullversion|-dumpmachine|-print-*|--print-*) ;;
     *) query=0; break ;;
   esac
 done
-[ $query = 1 ] && exec $cxx $extra "$@"
+[ $query = 1 ] && exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra "$@"
 
 # The language standard: C++26 at least.
 for a in "$@"; do
@@ -60,7 +68,18 @@ for a in "$@"; do
   set -- "$@" "$a"
 done
 
-if [ "$(uname -s)" = Darwin ]; then
+if [ -n '@YCXX_W_WASM@' ]; then
+  # wasm-ld searches archives repeatedly by itself and rejects --start-group/--end-group.
+  # WASI has no libatomic, and libycxx's <atomic> needs none (DECISIONS §3): drop -latomic.
+  group_begin= group_end= libgcc=
+  case " $* " in
+    *" -latomic "*)
+      for a in "$@"; do
+        shift
+        [ "$a" = -latomic ] || set -- "$@" "$a"
+      done ;;
+  esac
+elif [ "$(uname -s)" = Darwin ]; then
   # Apple's linker searches archives repeatedly by itself; unwinding is libSystem's.
   group_begin= group_end= libgcc=
   [ $family = gcc ] && libgcc=-static-libgcc
@@ -88,16 +107,34 @@ for a in "$@"; do
 done
 link=1
 for a in "$@"; do case $a in -c|-S|-E|-fsyntax-only|-M|-MM|--precompile) link=0 ;; esac; done
+fs_flags=
+[ -n "$freestanding" ] && fs_flags='-ffreestanding -nostdinc'
 if [ $link = 1 ] && [ $linkage = shared ]; then
   # The shared library by its soname's file, and each image's part of it (libycxx_nonshared.a).
   rpath=-Wl,-rpath,$libdir
   [ -n "${YCXX_NO_RPATH:-}" ] && rpath=
-  exec $cxx $extra -std=c++26 -nostdinc++ $mode @YCXX_W_INCLUDES@ "$@" \
-    -nostdlib++ @YCXX_W_LINK_OPTIONS@ "$libdir/@YCXX_W_SONAME@" "$libdir/libycxx_nonshared.a" ${rpath:+"$rpath"} -lm $libgcc
+  exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra \
+    -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $mode @YCXX_W_INCLUDES@ "$@" \
+    -nostdlib++ @YCXX_W_LINK_OPTIONS@ "$libdir/@YCXX_W_SONAME@" "$libdir/libycxx_nonshared.a" ${rpath:+"$rpath"} $libm $libgcc
 elif [ $link = 1 ]; then
   module_archive='@YCXX_W_STATIC_MODULE_ARCHIVE@'
-  exec $cxx $extra -std=c++26 -nostdinc++ @YCXX_W_INCLUDES@ "$@" \
-    -nostdlib++ @YCXX_W_LINK_OPTIONS@ $group_begin "$libdir/libycxx.a" "$libdir/libycxx-abi.a" \
-    ${module_archive:+"$libdir/$module_archive"} $group_end -lm $libgcc
+  stdlib_flag=-nostdlib++
+  entry_flag=
+  nodefaultlibs=
+  libc=
+  if [ -n "$wasi_crt" ]; then
+    stdlib_flag=-nostdlib
+    entry_flag=-Wl,--entry=_start
+  elif [ -n "$builtins" ]; then
+    nodefaultlibs=-nodefaultlibs
+    [ -n "$libm" ] && libc=-lc
+  fi
+  exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra \
+    -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $fs_flags @YCXX_W_INCLUDES@ \
+    ${compiler_include:+-isystem} ${compiler_include:+"$compiler_include"} "$@" \
+    $stdlib_flag $entry_flag $nodefaultlibs @YCXX_W_LINK_OPTIONS@ $group_begin "$libdir/libycxx.a" "$libdir/libycxx-abi.a" \
+    ${module_archive:+"$libdir/$module_archive"} ${wasi_crt:+"$libdir/$wasi_crt"} $group_end $libm $libgcc $libc ${builtins:+"$builtins"}
 fi
-exec $cxx $extra -std=c++26 -nostdinc++ $mode @YCXX_W_INCLUDES@ "$@"
+exec $cxx ${target:+"--target=$target"} ${sysroot:+"--sysroot=$sysroot"} $extra \
+  -std=c++26 -nostdinc++@YCXX_W_EXCEPTIONS_FLAG@ $fs_flags $mode @YCXX_W_INCLUDES@ \
+  ${compiler_include:+-isystem} ${compiler_include:+"$compiler_include"} "$@"

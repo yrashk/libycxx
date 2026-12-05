@@ -8,6 +8,7 @@
 // MODULES: std
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 import std;
 #include "module_check.hpp"
 

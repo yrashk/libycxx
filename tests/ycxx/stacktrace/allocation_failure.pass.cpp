@@ -8,6 +8,7 @@
 // An allocator that fails only after some successful allocations exercises a failure in the
 // middle of building frames_.
 // REQUIRES: exceptions
+// REQUIRES: stacktrace
 #include <cstddef>
 #include <memory>
 #include <new>

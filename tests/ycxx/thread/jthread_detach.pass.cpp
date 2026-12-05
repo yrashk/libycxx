@@ -2,6 +2,7 @@
 // The stop source stays with the jthread object ([thread.jthread.stop]); the detached thread's
 // token still observes request_stop() made through it.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <stop_token>
 #include <atomic>

@@ -8,6 +8,7 @@
 // and then join()". [thread.jthread.stop]: get_stop_source/get_stop_token share the jthread's
 // stop state. All hand-offs are explicit, so no timing assumptions are made.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <stop_token>
 #include <thread>

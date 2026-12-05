@@ -12,6 +12,7 @@
 // The parent runs this program as a child with pipes for stdin and stdout, and writes each
 // answer only after it has read the prompt; a prompt left in cout's buffer would deadlock (the
 // parent gives up after 20 seconds).
+// REQUIRES: posix-process
 #include <iostream>
 #include <string>
 #include <fcntl.h>

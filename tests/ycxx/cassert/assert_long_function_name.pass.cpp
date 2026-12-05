@@ -3,6 +3,8 @@
 // abort(). The enclosing function here is a function template specialization whose name runs to
 // kilobytes (as in Abseil's raw_hash_set tests, whose death tests look for the asserted
 // expression's text); the expression must still be there in full, after the name.
+// REQUIRES: posix-process
+// REQUIRES: csignal
 #include <cassert>
 #include <csignal>
 #include <string>

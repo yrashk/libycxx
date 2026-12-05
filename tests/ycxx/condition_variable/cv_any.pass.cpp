@@ -2,6 +2,7 @@
 // Cpp17BasicLockable (here shared_mutex via unique_lock, a recursive mutex held once, and a
 // user lock type); wait(lock, pred), wait_for with a predicate returning pred() on timeout.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <shared_mutex>

@@ -10,6 +10,7 @@
 // several threads are never interleaved (C stdio functions lock the stream too, ISO C 7.23.2).
 // print(stream, fmt, args...) and println append to what C stdio wrote before them, in order.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <print>
 #include <cstdio>
 #include <format>

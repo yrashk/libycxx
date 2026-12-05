@@ -3,6 +3,7 @@
 // block statics (in other functions); and an initializer may run concurrently with another
 // thread initializing a different static.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <pthread.h>
 #include <sched.h>

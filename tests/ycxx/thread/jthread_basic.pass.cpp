@@ -3,6 +3,7 @@
 // otherwise without it (/6); afterwards get_id() != id() and the stop source is engaged (/8).
 // [thread.jthread.stop]: get_stop_source / get_stop_token / request_stop.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <stop_token>
 #include <atomic>

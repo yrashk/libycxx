@@ -22,6 +22,7 @@
 //     e.mark_count() ... had before assignment".
 // Run also under SANITIZER=asan: a self-move that frees the storage it then reads shows there.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <any>
 #include <array>
 #include <bitset>

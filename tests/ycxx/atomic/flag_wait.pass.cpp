@@ -2,6 +2,7 @@
 // evaluation is true, returns. Blocks until it is unblocked by an atomic notifying operation
 // or is unblocked spuriously." A spin-free hand-off between two threads.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include "check.hpp"

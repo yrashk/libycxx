@@ -7,6 +7,7 @@
 // threads locking overlapping subsets. On return every argument is owned: the non-atomic
 // counters guarded by the whole set stay consistent.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <mutex>
 #include <thread>
 #include <vector>

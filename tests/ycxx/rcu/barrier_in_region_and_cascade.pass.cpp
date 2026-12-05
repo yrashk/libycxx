@@ -15,6 +15,7 @@
 //     most once."
 // Each scenario runs in a child process with an alarm: a barrier that never returns ends it.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <rcu>
 #include <signal.h>
 #include <sys/wait.h>

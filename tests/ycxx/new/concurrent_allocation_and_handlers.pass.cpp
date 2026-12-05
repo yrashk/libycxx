@@ -13,6 +13,7 @@
 //     function and to the corresponding get_* function": the handler a get_* call returns is
 //     one that some set_* call installed (or the initial one).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <cstddef>
 #include <cstdint>

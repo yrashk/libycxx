@@ -9,6 +9,7 @@
 //     information); nothing leaks.
 // After every run every operator new block is freed (see the note on the last sweep).
 // REQUIRES: exceptions
+// REQUIRES: stacktrace
 #include <stacktrace>
 #include <string>
 #include "exc_new.hpp"

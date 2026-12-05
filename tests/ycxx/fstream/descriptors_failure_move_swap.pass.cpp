@@ -17,6 +17,8 @@
 // Each case runs many times; the process's open descriptors are counted.
 // COUNTERPART: libcxx:input.output/file.streams/fstreams/filebuf.assign/(member_swap|move_assign|nonmember_swap).pass.cpp
 // COUNTERPART: libcxx:input.output/file.streams/fstreams/filebuf.cons/move.pass.cpp
+// REQUIRES: posix-process
+// REQUIRES: csignal
 #include <cstdlib>
 #include <fstream>
 #include <string>

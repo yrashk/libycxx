@@ -5,6 +5,7 @@
 // times, must not deadlock ([thread.lock.algorithm]/5: "The sequence of calls does not result
 // in deadlock").
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <mutex>
 #include <thread>
 #include <type_traits>

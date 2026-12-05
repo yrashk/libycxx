@@ -16,6 +16,7 @@
 // too; flags that live briefly on the stack.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <memory>
 #include <mutex>

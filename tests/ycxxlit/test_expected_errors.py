@@ -103,5 +103,110 @@ class ExpectedErrorsTests(unittest.TestCase):
         self.assertEqual(self.check(source, 'error', features=['exceptions', 'asan']).code, lit.Test.FAIL)
 
 
+class TerminatedOracleTests(unittest.TestCase):
+    WASMTIME_UNREACHABLE = (
+        'Error: failed to run main module `t.exe`\n\n'
+        'Caused by:\n'
+        '    0: failed to invoke command default\n'
+        '    1: error while executing at wasm backtrace:\n'
+        '           0: 0x1234 - t.exe!abort\n'
+        '    2: wasm trap: wasm `unreachable` instruction executed\n'
+    )
+
+    def run_check(self, rc, printed, rx=None, features=()):
+        fmt = YcxxFormat('ycxx-cxx', 'clang', [], features=features)
+        ran = f'$ t.exe\n[run: exit {rc}, 0.01s; must terminate]\n{printed}'
+        return fmt.check_terminated(rc, rx, ran, ran)
+
+    def test_native_terminating_signals_pass(self):
+        import signal
+        for sig in (signal.SIGABRT, signal.SIGTRAP, signal.SIGILL):
+            with self.subTest(sig=sig):
+                res = self.run_check(-sig, 'about to violate\n', rx='about to violate', features=['linux'])
+                self.assertEqual(res.code, lit.Test.PASS)
+
+    def test_native_rejects_non_terminating_exits_and_signals(self):
+        import signal
+        for rc in (0, 1, 134, None, -signal.SIGSEGV, -signal.SIGFPE):
+            with self.subTest(rc=rc):
+                res = self.run_check(rc, 'about to violate\n', features=['linux'])
+                self.assertEqual(res.code, lit.Test.FAIL)
+
+    def test_wasm_unreachable_trap_passes_and_matches_guest_output(self):
+        res = self.run_check(134, 'about to violate: vec\n' + self.WASMTIME_UNREACHABLE,
+                             rx='about to violate', features=['wasm', 'wasm32', 'wasi'])
+        self.assertEqual(res.code, lit.Test.PASS)
+        res_no_rx = self.run_check(134, self.WASMTIME_UNREACHABLE, rx=None, features=['wasm', 'wasi'])
+        self.assertEqual(res_no_rx.code, lit.Test.PASS)
+
+    def test_wasm_regex_cannot_match_wasmtime_backtrace(self):
+        res = self.run_check(134, 'quiet guest\n' + self.WASMTIME_UNREACHABLE,
+                             rx='wasm backtrace|abort', features=['wasm', 'wasi'])
+        self.assertEqual(res.code, lit.Test.FAIL)
+
+    def test_wasm_rejects_other_traps(self):
+        for trap in ('integer divide by zero', 'out of bounds memory access', 'uninitialized element'):
+            with self.subTest(trap=trap):
+                printed = (
+                    'about to violate\n'
+                    'Error: failed to run main module `t.exe`\n\n'
+                    'Caused by:\n'
+                    f'    2: wasm trap: {trap}\n'
+                )
+                res = self.run_check(134, printed, rx='about to violate', features=['wasm', 'wasi'])
+                self.assertEqual(res.code, lit.Test.FAIL)
+                self.assertIn(trap, res.output)
+
+    def test_wasm_rejects_normal_exits_spoofed_output_and_timeout(self):
+        for rc, printed in (
+            (0, 'about to violate\n'),
+            (1, 'about to violate\n'),
+            (1, 'Error: failed to run main module `t.exe`\n    2: exit with invalid exit status outside of [0..126)\n'),
+            (134, 'about to violate\nwasm trap: wasm `unreachable` instruction executed\n'),
+            (134, self.WASMTIME_UNREACHABLE + '\ntrailing spoofed line\n'),
+            (None, 'about to violate\n'),
+        ):
+            with self.subTest(rc=rc):
+                res = self.run_check(rc, printed, features=['wasm', 'wasi'])
+                self.assertEqual(res.code, lit.Test.FAIL)
+
+    def test_wasm_guest_output_without_trailing_newline(self):
+        res = self.run_check(134, 'no_newline_msg' + self.WASMTIME_UNREACHABLE,
+                             rx='no_newline_msg', features=['wasm', 'wasm32', 'wasi'])
+        self.assertEqual(res.code, lit.Test.PASS)
+        res_leak = self.run_check(134, 'no_newline_msg' + self.WASMTIME_UNREACHABLE,
+                                  rx='wasm backtrace|failed to run main module', features=['wasm', 'wasi'])
+        self.assertEqual(res_leak.code, lit.Test.FAIL)
+
+    def test_wasm_anchors_to_final_trap_block_preserving_guest_output(self):
+        fake_prefix = 'Error: failed to run main module `fake`\nREAL_MSG\n'
+        res = self.run_check(134, fake_prefix + self.WASMTIME_UNREACHABLE,
+                             rx='REAL_MSG', features=['wasm', 'wasm32', 'wasi'])
+        self.assertEqual(res.code, lit.Test.PASS)
+        fake_full = self.WASMTIME_UNREACHABLE + 'REAL_MSG_AFTER_FAKE\n'
+        res_after_full = self.run_check(134, fake_full + self.WASMTIME_UNREACHABLE,
+                                        rx='REAL_MSG_AFTER_FAKE', features=['wasm', 'wasi'])
+        self.assertEqual(res_after_full.code, lit.Test.PASS)
+        div0_trap = (
+            'Error: failed to run main module `t.exe`\n\n'
+            'Caused by:\n'
+            '    2: wasm trap: integer divide by zero\n'
+        )
+        res_spoof = self.run_check(134, self.WASMTIME_UNREACHABLE + div0_trap,
+                                   features=['wasm', 'wasi'])
+        self.assertEqual(res_spoof.code, lit.Test.FAIL)
+        self.assertIn('integer divide by zero', res_spoof.output)
+
+    def test_wasm_xfail_os_suffix_and_runner_env(self):
+        from ycxxlit.ycxx_format import XFAIL
+        m = XFAIL.search('// XFAIL: any-wasi wasi-libc lacks tmpfile (#175)\n')
+        self.assertIsNotNone(m)
+        self.assertEqual((m.group(2), m.group(3)), ('any', 'wasi'))
+        fmt = YcxxFormat('ycxx-c++', 'clang', [], features=['wasm', 'wasi'],
+                         run_env={'FOO': 'bar'},
+                         runner=['wasmtime', '--dir=.', '--'])
+        self.assertEqual(fmt.run_prefix, ['wasmtime', '--dir=.', '--env', 'FOO=bar', '--'])
+
+
 if __name__ == '__main__':
     unittest.main()

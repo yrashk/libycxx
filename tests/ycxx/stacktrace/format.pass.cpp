@@ -6,6 +6,7 @@
 // is not a format string for the argument, which vformat reports as format_error
 // ([format.err.report]/1). [stacktrace.entry.obs]/1: a default-constructed entry is empty.
 // REQUIRES: exceptions
+// REQUIRES: stacktrace
 #include <stacktrace>
 #include <format>
 #include <algorithm>

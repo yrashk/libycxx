@@ -7,6 +7,7 @@
 // ([thread.thread.class]) or jthread object ([thread.jthread.class]) at the time it
 // constructed the object." Operands are volatile so that nothing is evaluated at compile time.
 // FLAGS: -pthread -frounding-math
+// REQUIRES: threads
 #include <cfenv>
 #include <thread>
 #include "check.hpp"

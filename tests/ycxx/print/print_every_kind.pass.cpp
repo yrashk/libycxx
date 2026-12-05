@@ -12,6 +12,7 @@
 // ([vector.bool.fmt]), container adaptors ([container.adaptors.format]), pair / tuple
 // ([format.tuple]), chrono durations and time points ([time.format]), thread::id
 // ([thread.thread.id]/11-13), filesystem::path ([fs.path.fmtr]) and a program-defined type.
+// XFAIL: any-wasi wasi-libc lacks tmpfile (#175)
 #include <print>
 #include <chrono>
 #include <cstdio>

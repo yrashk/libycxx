@@ -23,6 +23,7 @@
 //     hazard pointer protects it since before it was retired.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <cstdlib>
 #include <hazard_pointer>

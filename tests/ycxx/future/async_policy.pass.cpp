@@ -6,6 +6,7 @@
 // FLAGS: -pthread
 // REQUIRES: exceptions
 // COUNTERPART: libstdcxx:30_threads/async/except.cc
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include <stdexcept>

@@ -14,6 +14,7 @@
 //   [format.string.std]: the L option with the classic locale gives the non-L result.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <format>
 #include <locale>

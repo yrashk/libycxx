@@ -9,6 +9,8 @@
 // the functions registered with at_quick_exit are signal-safe), /4 signal itself for the
 // signal being handled; [atomics.fences] atomic_signal_fence is a plain atomic function.
 // Handlers here use only those; the exit paths run in child processes.
+// REQUIRES: posix-process
+// REQUIRES: csignal
 #include <atomic>
 #include <csignal>
 #include <cstdlib>

@@ -25,7 +25,7 @@ CONFIG = ROOT / "ycxx/config.hpp"
 # Files whose job is to define macros the standard mandates.
 MANDATED_MACRO_FILES = {
     "ycxx/core/cstdint.hpp", "ycxx/core/climits.hpp", "ycxx/core/cstddef.hpp",
-    "ycxx/core/version.hpp", "cassert", "ycxx/core/cfloat.hpp", "ycxx/pal.h", "cwchar", "cuchar",
+    "ycxx/core/version.hpp", "cassert", "ycxx/core/cfloat.hpp", "ycxx/pal.h", "cwchar", "cwctype", "cuchar",
     "atomic", "stdatomic.h",
     "ycxx/core/cmath.hpp", "ycxx/core/cmath_c_macros.hpp", "math.h",
     "cstring", "cstdio", "ctime", "cinttypes", "csetjmp", "ycxx/core/cstdarg.hpp", "ycxx/core/c_stdlib.hpp",

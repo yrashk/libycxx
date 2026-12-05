@@ -14,6 +14,8 @@
 // that the threads' texts hold (each thread's text formatted once by an ostringstream; the
 // interleaving is not checked). Run under TSan this also checks for data races.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstddef>
 #include <cstdio>
 #include <iostream>

@@ -10,6 +10,8 @@
 // The program writes its progress with write(2) so that the parent (run_self) sees what
 // happened after main returned.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <condition_variable>
 #include <memory>

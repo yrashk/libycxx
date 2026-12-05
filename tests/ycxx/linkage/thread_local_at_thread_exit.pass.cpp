@@ -23,6 +23,7 @@
 // destructor appends to a log protected by a mutex the waiting thread never holds.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <algorithm>
 #include <atomic>
 #include <chrono>

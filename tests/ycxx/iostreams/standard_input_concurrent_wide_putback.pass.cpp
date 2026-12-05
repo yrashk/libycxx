@@ -22,6 +22,8 @@
 // thread has read in between is not specified (sputbackc may fail), so the stream state is not
 // checked.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <algorithm>
 #include <cstddef>

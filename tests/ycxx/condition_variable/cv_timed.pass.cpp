@@ -4,6 +4,7 @@
 // pred()" - wait_until(lock, abs_time, pred) is "while (!pred()) if (wait_until(lock,
 // abs_time) == cv_status::timeout) return pred(); return true;"). The lock is held on return.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <thread>

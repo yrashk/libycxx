@@ -14,7 +14,7 @@
 #                      sanitizers, build/<compiler>-<sanitizers> (DECISIONS §6.8)
 #   linkage=shared     compile and link every test in shared mode (tools/ycxx-cxx --shared,
 #                      DECISIONS §20; lit feature shared-linkage, else static-linkage)
-import os, platform, shlex, subprocess, sys
+import os, platform, re, shlex, shutil, subprocess, sys
 
 repo = lit_config.params['repo']
 compiler = lit_config.params.get('compiler', 'clang')
@@ -32,6 +32,7 @@ if stdlib not in ('ycxx', 'libstdcxx'):
 if cxxflags and not config_name:
     lit_config.fatal('cxxflags needs a configuration name (lit param config=<name>; tools/run-conformance names one)')
 reference = stdlib == 'libstdcxx'
+is_wasm_target = compiler.startswith('wasm')
 
 config.name = (f'libstdcxx-ref-{compiler}' if reference else f'libycxx-own-{compiler}')
 config.test_source_root = os.path.join(repo, 'tests', 'ycxx')
@@ -48,44 +49,118 @@ from ycxxlit.ycxx_format import YcxxFormat
 flags = ['-I' + os.path.join(repo, 'tests', 'ycxx', 'support'), '-Wall', '-Wextra']
 from ycxxlit import sanitizers
 flags += sanitizers.compile_flags(sanitizers.parse(sanitizer))
-if libdir:
-    flags = ['--libdir=' + libdir] + flags
-if linkage == 'shared':
-    flags = ['--shared'] + flags
+if not is_wasm_target:
+    if libdir:
+        flags = ['--libdir=' + libdir] + flags
+    if linkage == 'shared':
+        flags = ['--shared'] + flags
 if hardened:
     flags += ['-DYCXX_HARDENED=1']
 flags += cxxflags
 
-# Lit features for `// REQUIRES:` (tests/ycxxlit/ycxx_format.py). The last of -fexceptions /
-# -fno-exceptions (-frtti / -fno-rtti) wins, as on the compiler's command line.
-def enabled(on, off):
-    last = [f for f in cxxflags if f in (on, off)]
-    return not last or last[-1] == on
+if is_wasm_target:
+    if reference:
+        lit_config.fatal('stdlib=libstdcxx is not supported for WebAssembly targets')
+    if linkage == 'shared':
+        lit_config.fatal('linkage=shared is not supported for WebAssembly targets')
+    if sanitizer:
+        lit_config.fatal('sanitizer is not supported for WebAssembly targets')
+    wasm_build = libdir or os.path.join(repo, 'build', compiler)
+    wrapper_path = os.path.join(wasm_build, 'bin', 'ycxx-c++')
+    if not (os.path.isfile(wrapper_path) and os.access(wrapper_path, os.X_OK)):
+        lit_config.fatal(f'WebAssembly compiler wrapper not found or not executable: {wrapper_path}')
+    compile_cmd = [wrapper_path]
+    format_compiler = 'clang'
+    runner_bin = lit_config.params.get('runner') or os.environ.get('YCXX_WASMTIME') or 'wasmtime'
+    if os.path.sep in runner_bin:
+        if not (os.path.isfile(runner_bin) and os.access(runner_bin, os.X_OK)):
+            lit_config.fatal(f'WebAssembly runner not found or not executable: {runner_bin}')
+    elif not shutil.which(runner_bin):
+        lit_config.fatal(f'WebAssembly runner {runner_bin!r} not found on PATH (set YCXX_WASMTIME or install wasmtime)')
+    runner = [runner_bin]
+    if compiler.startswith('wasm64'):
+        runner += ['-W', 'memory64=y']
+    runner += ['--dir=.', '--dir=.::/tmp', '--env', 'TMPDIR=/tmp', '--']
+    ar_cmd = shutil.which('llvm-ar-23') or shutil.which('llvm-ar') or 'ar'
+    # wasm-ld's default stack is 64 KiB; give test executables 4 MiB so deep value-type tests
+    # (e.g. mersenne_twister_engine at -O0) do not overflow linear memory.
+    link_flags = ('-Wl,-z,stack-size=4194304',)
+else:
+    wrapper = 'ref-cxx' if reference else 'ycxx-cxx'
+    wrapper_path = os.path.join(repo, 'tools', wrapper)
+    compile_cmd = [wrapper_path, compiler]
+    format_compiler = compiler
+    runner = ()
+    ar_cmd = 'ar'
+    link_flags = ()
 
-features = {compiler, platform.system().lower(), f'{linkage}-linkage'} | set(sanitizer.split(',') if sanitizer else ())
+# Target triple & preprocessor probes.
+triple = ''
+if is_wasm_target:
+    triple_probe = subprocess.run(compile_cmd + ['-dumpmachine'], capture_output=True, text=True, timeout=30)
+    if triple_probe.returncode:
+        lit_config.fatal('cannot detect target triple:\n' + triple_probe.stderr)
+    triple = triple_probe.stdout.strip()
+is_wasm = is_wasm_target or triple.startswith('wasm')
+is_wasi = is_wasm and 'wasi' in triple
+
+if is_wasm:
+    target_features = {'wasm'}
+    if triple.startswith('wasm32') or compiler.startswith('wasm32'):
+        target_features.add('wasm32')
+    elif triple.startswith('wasm64') or compiler.startswith('wasm64'):
+        target_features.add('wasm64')
+    if is_wasi:
+        target_features.add('wasi')
+else:
+    target_features = {platform.system().lower()}
+
+features = {format_compiler, f'{linkage}-linkage'} | target_features | set(sanitizer.split(',') if sanitizer else ())
 if not reference:
     features.add('libycxx')
 if hardened:
     features.add('hardened')
-if enabled('-fexceptions', '-fno-exceptions'):
-    features.add('exceptions')
-if enabled('-frtti', '-fno-rtti'):
-    features.add('rtti')
 
 # A negative test of extended floating-point arguments needs the actual type. A compiler's
 # absence of that type is not evidence that the library rejected an extended-type operation.
-wrapper = 'ref-cxx' if reference else 'ycxx-cxx'
-macro_probe = subprocess.run([os.path.join(repo, 'tools', wrapper), compiler, '-dM', '-E',
-                              '-x', 'c++', '-'] + flags,
-                             input='#include <stdfloat>\n', capture_output=True, text=True, timeout=30)
+# Also detect __cpp_exceptions, __cpp_rtti, and hosted layer switches (_YCXX_LAYER_*) from
+# the actual compiler configuration.
+probe_src = '#include <stdfloat>\n' if reference else '#include <stdfloat>\n#include <ycxx/config.hpp>\n'
+macro_probe = subprocess.run(compile_cmd + ['-dM', '-E', '-x', 'c++', '-'] + flags,
+                             input=probe_src, capture_output=True, text=True, timeout=30)
 if macro_probe.returncode:
-    lit_config.fatal('cannot detect extended floating-point types:\n' + macro_probe.stderr)
-if '__STDCPP_FLOAT32_T__' in macro_probe.stdout:
+    lit_config.fatal('cannot detect compiler/target features:\n' + macro_probe.stderr)
+macros = macro_probe.stdout
+if re.search(r'^#define __cpp_exceptions\b', macros, re.M):
+    features.add('exceptions')
+if re.search(r'^#define __cpp_rtti\b', macros, re.M):
+    features.add('rtti')
+if '__STDCPP_FLOAT32_T__' in macros:
     features.add('extended-float32')
+
+# Hosted platform capabilities (always enabled on default Linux/macOS runs; registered in
+# tools/trust/default-features.txt).
+def layer_enabled(name):
+    return not re.search(rf'^#define _YCXX_LAYER_{name}\s+0$', macros, re.M)
+
+if layer_enabled('THREADS'):
+    features.add('threads')
+if layer_enabled('FILESYSTEM'):
+    features.add('filesystem')
+if layer_enabled('TZDB'):
+    features.add('tzdb')
+if not is_wasm and layer_enabled('DEBUG'):
+    features.add('stacktrace')
+if not is_wasm:
+    features.update({'posix-process', 'shared-libs', 'fenv-rounding'})
+if not is_wasi:
+    features.update({'csetjmp', 'csignal'})
+if not re.search(r'^#define _YCXX_LAYER_CLIB\s+1$', macros, re.M):
+    features.add('freestanding-in-hosted')
+
 # Volatile arithmetic deprecation tests need an arithmetic atomic type that is not always
 # lock-free. In particular, 16-byte long double is lock-free on some AArch64 toolchains.
-atomic_probe = subprocess.run([os.path.join(repo, 'tools', wrapper), compiler, '-fsyntax-only',
-                               '-x', 'c++', '-'] + flags,
+atomic_probe = subprocess.run(compile_cmd + ['-fsyntax-only', '-x', 'c++', '-'] + flags,
                               input='#include <atomic>\nstatic_assert(!std::atomic<long double>::is_always_lock_free);\n',
                               capture_output=True, text=True, timeout=30)
 if atomic_probe.returncode == 0:
@@ -99,5 +174,7 @@ run_env = sanitizers.run_env(sanitizers.parse(sanitizer), os.path.join(repo, 'te
 
 # Journaled: every finished test's result is kept even if the run is stopped (Ctrl-C).
 from ycxxlit.journal import Journaled
-config.test_format = Journaled(YcxxFormat(os.path.join(repo, 'tools', wrapper), compiler, flags,
-                                          sanitizer.split(',') if sanitizer else (), features, run_env))
+config.test_format = Journaled(YcxxFormat(wrapper_path, format_compiler, flags,
+                                          sanitizer.split(',') if sanitizer else (), features, run_env,
+                                          compile_cmd=compile_cmd, repo=repo, runner=runner,
+                                          ar_cmd=ar_cmd, link_flags=link_flags))

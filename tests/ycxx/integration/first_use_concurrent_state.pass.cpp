@@ -24,6 +24,7 @@
 //     facets are classic.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <cstring>
 #include <future>

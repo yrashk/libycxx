@@ -6,6 +6,7 @@
 // provider's error number (generic category: the PAL returns errno-style codes).
 #include <print>
 #include <system_error>
+#include <ycxx/core/error.hpp>
 #include <ycxx/pal.h>
 
 namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __detail {
@@ -15,11 +16,18 @@ namespace {
 void write_stdout(const char* p, std::size_t n) {
   while (n != 0) {
     ycxx_pal_size __w = 0;
-    if (const int e = ::ycxx_pal_write(ycxx_pal_stdout, p, n, &__w); e != 0)
-      throw std::system_error(e, std::generic_category(), "std::print: writing to the console failed");
-    if (__w == 0)
-      throw std::system_error(static_cast<int>(std::errc::io_error), std::generic_category(),
-                              "std::print: the console accepted nothing");
+    if (const int e = ::ycxx_pal_write(ycxx_pal_stdout, p, n, &__w); e != 0) {
+      const char* what = "std::print: writing to the console failed";
+      ::__ycxx::__detail::__raise_with(ycxx_error_system_error, what, [e, what] {
+        return std::system_error(e, std::generic_category(), what);
+      });
+    }
+    if (__w == 0) {
+      const char* what = "std::print: the console accepted nothing";
+      ::__ycxx::__detail::__raise_with(ycxx_error_system_error, what, [what] {
+        return std::system_error(static_cast<int>(std::errc::io_error), std::generic_category(), what);
+      });
+    }
     p += __w;
     n -= __w;
   }

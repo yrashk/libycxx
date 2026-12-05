@@ -15,6 +15,8 @@
 // function, exception_ptr.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cerrno>
 #include <charconv>
 #include <chrono>

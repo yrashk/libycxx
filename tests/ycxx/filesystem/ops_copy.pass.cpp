@@ -5,6 +5,7 @@
 // to/from.filename(); copy of a directory with options none copies its top-level files only;
 // with copy_options::recursive the whole tree; directories_only copies no regular files.
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <system_error>
 #include "check.hpp"

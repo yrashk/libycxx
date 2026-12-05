@@ -13,6 +13,7 @@
 //   [exec.simple.counting.token]/1: simple_counting_scope's wrap returns the sender unchanged, so
 //     the sender sees the receiver's token.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <optional>
 #include <stop_token>

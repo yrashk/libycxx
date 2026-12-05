@@ -4,6 +4,7 @@
 // valid expression selects the mode; every public header still compiles without its transitive
 // includes. (The per-header tests, nasty_macros_each/, run in both modes: the default suite and
 // its strict-includes configuration.)
+// REQUIRES: csetjmp, csignal
 #define YCXX_NO_TRANSITIVE_INCLUDES NASTY_MACRO_YCXX_NO_TRANSITIVE_INCLUDES @
 #include "nasty_macros.hpp"
 #include <algorithm>

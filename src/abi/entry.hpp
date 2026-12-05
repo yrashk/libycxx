@@ -10,12 +10,15 @@
 // links itself, while the implementations, and the runtime's state, are the shared library's.
 #pragma once
 
-#include <unwind.h>
-
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <typeinfo>
+#include <ycxx/config.hpp>
 
+// Static-local guards (guard.cpp; Itanium C++ ABI 3.3.2/3.3.3, 32-bit on wasm32).
+using __ycxx_abi_guard_t =
+    std::conditional_t<__ycxx::__detail::__cfg::__guard_32bit, std::uint32_t, std::int64_t>;
 
 extern "C" {
 
@@ -39,10 +42,8 @@ extern "C" {
 // std::terminate ([except.terminate]), which Clang calls by its mangled name.
 [[noreturn, __gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_terminate() noexcept;
 
-// The personality routine (personality.cpp; [ABI-EH] 2.5.2).
-[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] _Unwind_Reason_Code
-__ycxx_abi_personality(int __version, _Unwind_Action __actions, std::uint64_t __cls, _Unwind_Exception* __ue,
-                       _Unwind_Context* __ctx);
+// The personality routine (__ycxx_abi_personality) is declared in entry_eh.hpp so non-unwinding
+// translation units never include <unwind.h>.
 
 // dynamic_cast (dynamic_cast.cpp; 2.9.7). src and dst are __class_type_info objects.
 [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] void* __ycxx_abi_dynamic_cast(const void* __sub, const void* __src,
@@ -50,9 +51,9 @@ __ycxx_abi_personality(int __version, _Unwind_Action __actions, std::uint64_t __
                                                                           std::ptrdiff_t __src2dst_offset);
 
 // Static-local guards (guard.cpp; 3.3.3).
-[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] int __ycxx_abi_guard_acquire(std::int64_t* __g);
-[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_guard_release(std::int64_t* __g) noexcept;
-[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_guard_abort(std::int64_t* __g) noexcept;
+[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] int __ycxx_abi_guard_acquire(__ycxx_abi_guard_t* __g);
+[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_guard_release(__ycxx_abi_guard_t* __g) noexcept;
+[[__gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_guard_abort(__ycxx_abi_guard_t* __g) noexcept;
 
 // The helpers the compilers call (support.cpp; 3.2.6, 3.3.5, 2.9.6).
 [[noreturn, __gnu__::__visibility__(_YCXX_VISIBILITY)]] void __ycxx_abi_pure_virtual();

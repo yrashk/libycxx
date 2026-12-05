@@ -15,6 +15,7 @@
 // containers (including adjacent chars), and with distinct objects of the same types modified;
 // every result is checked. Meant to be run under TSan.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <algorithm>
 #include <array>
 #include <cstddef>

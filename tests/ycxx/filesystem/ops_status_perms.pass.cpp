@@ -6,6 +6,7 @@
 // returning static_cast<uintmax_t>(-1). [fs.op.permissions]: replace / add / remove.
 // [fs.op.resize.file]. [fs.class.file.status]: type() / permissions().
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <cstdint>
 #include <system_error>

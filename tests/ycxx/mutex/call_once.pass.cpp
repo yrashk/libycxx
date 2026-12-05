@@ -8,6 +8,7 @@
 // not copyable.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <mutex>
 #include <thread>
 #include <atomic>

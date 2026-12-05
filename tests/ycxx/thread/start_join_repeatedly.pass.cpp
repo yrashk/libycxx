@@ -10,6 +10,7 @@
 // (call_once runs the function once even when threads come and go), and thread_local objects
 // are constructed once per thread and destroyed at its exit ([basic.stc.thread]).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <locale>
 #include <memory>

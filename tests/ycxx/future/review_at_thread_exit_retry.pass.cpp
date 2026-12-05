@@ -5,6 +5,7 @@
 // are destroyed); then exactly that value is retrieved.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include "check.hpp"

@@ -16,6 +16,8 @@
 //   [filebuf.cons]/5, [ofstream.cons]: the destructor of a static ofstream closes its file,
 //     writing its buffered characters ([filebuf.members] close: "calls overflow(traits::eof())").
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstdio>
 #include <cstdlib>
 #include <format>

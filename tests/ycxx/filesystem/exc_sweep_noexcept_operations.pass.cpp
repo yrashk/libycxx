@@ -18,6 +18,7 @@
 //     remove false, space with every member static_cast<uintmax_t>(-1) ([fs.op.space]/?).
 // Each run's operator new blocks are balanced (no leak).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

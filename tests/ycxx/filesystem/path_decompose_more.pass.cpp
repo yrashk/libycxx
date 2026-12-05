@@ -12,6 +12,7 @@
 // minus the dot-dot ones; 3.7: n == 0 and (a == end() || a->empty()) gives "."; 3.8: n times
 // "..", then each element of [a, end()) appended with /=, so a trailing empty element appends a
 // separator, [fs.path.append]/2), lexically_proximate /8-9.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include "check.hpp"

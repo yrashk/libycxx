@@ -3,6 +3,7 @@
 // the source empty; swap; release() returns pm without unlocking; owns_lock / operator bool /
 // mutex(). CTAD.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <shared_mutex>
 #include <mutex>

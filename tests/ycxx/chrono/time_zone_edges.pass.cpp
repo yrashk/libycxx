@@ -20,6 +20,7 @@
 // (DST) to +14 at 2011-12-30 10:00 UTC, skipping local Friday 2011-12-30 entirely;
 // Asia/Kolkata IST +5:30 with war time +6:30 (abbreviated "+0630") from 1941-09-30 18:30 UTC
 // to 1942-05-14 17:30 UTC and from 1942-08-31 18:30 UTC to 1945-10-14 17:30 UTC.
+// REQUIRES: tzdb
 #include <chrono>
 #include <format>
 #include <initializer_list>

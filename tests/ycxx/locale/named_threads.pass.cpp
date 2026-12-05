@@ -2,6 +2,7 @@
 // constructed, copied, used and destroyed concurrently from several threads, each thread with
 // its own C locale view untouched ([locale.cons] does not change the C locale). Run under
 // ThreadSanitizer as well.
+// REQUIRES: threads
 #include <locale.h>
 #include <string.h>
 #include <locale>

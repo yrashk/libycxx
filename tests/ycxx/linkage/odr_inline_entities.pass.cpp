@@ -26,6 +26,7 @@
 // XFAIL[!shared-linkage]: clang-darwin  Clang emits the TLS init function of a hidden inline thread_local as a strong symbol on Mach-O (STATUS); in shared mode the variable (a std::string) has default visibility, and its init function is local
 // FILES: ../support/linkage/odr_tu2.cpp
 //   (relative to the per-test temporary directory build/lit-*/linkage/<name>.XXXX)
+// REQUIRES: threads
 #include <cstring>
 #include <iostream>
 #include <locale>

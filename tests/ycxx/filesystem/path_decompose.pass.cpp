@@ -4,6 +4,7 @@
 // *--end()), stem, extension, with the draft's examples, on POSIX (where no root-name exists
 // for these paths and "/" is the root-directory). Leading "//" is avoided (implementation-
 // defined root-name).
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include "check.hpp"

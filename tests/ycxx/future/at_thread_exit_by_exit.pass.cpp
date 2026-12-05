@@ -6,6 +6,7 @@
 // [thread.condition.nonmember]/2-3; the checks are in at_thread_exit_program.hpp).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <cstdlib>
 #include "at_thread_exit_program.hpp"
 

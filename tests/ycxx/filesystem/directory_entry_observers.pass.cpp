@@ -7,6 +7,7 @@
 // [fs.dir.entry.cons]/1-2: the constructors call refresh(); path() == p when there is no error.
 // [fs.dir.entry.mods]/1-6: assign() and replace_filename() change the path and refresh; refresh()
 // stores the current attributes, so a refreshed entry sees a changed file.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <compare>
 #include <cstdint>

@@ -4,6 +4,7 @@
 // attribute is ignored." name_hint is not copyable or movable; jthread::name_hint and
 // jthread::stack_size_hint name the same types.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <string_view>
 #include <type_traits>

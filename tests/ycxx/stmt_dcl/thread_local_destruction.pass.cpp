@@ -6,6 +6,7 @@
 // initialized the first time control passes through its declaration in that thread, and
 // destroyed iff it was constructed.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <pthread.h>
 #include "check.hpp"
 

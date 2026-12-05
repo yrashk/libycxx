@@ -11,6 +11,7 @@
 // no_timeout, after which the loops wait again).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <stop_token>

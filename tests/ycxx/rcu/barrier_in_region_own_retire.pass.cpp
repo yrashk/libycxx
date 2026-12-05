@@ -9,6 +9,7 @@
 // (precondition/rcu_barrier_in_region_own_retire.pass.cpp, DECISIONS §3).
 // REQUIRES: !hardened
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <rcu>
 #include <signal.h>
 #include <sys/wait.h>

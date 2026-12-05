@@ -3,6 +3,14 @@
 // forbids) fails quickly instead of running into the lit timeout. Uses only the C library.
 #pragma once
 
-#include <unistd.h>
+#ifndef __wasi__
+#  include <unistd.h>
+#endif
 
-inline void watchdog(unsigned seconds = 10) { alarm(seconds); }
+inline void watchdog(unsigned seconds = 10) {
+#ifdef __wasi__
+  (void)seconds;
+#else
+  alarm(seconds);
+#endif
+}

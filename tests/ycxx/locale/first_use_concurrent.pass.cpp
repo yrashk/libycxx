@@ -10,6 +10,8 @@
 // Each child process starts its threads before any locale, facet or stream is used (no
 // <iostream>), releases them together, and checks every result.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <locale>
 #include <sstream>

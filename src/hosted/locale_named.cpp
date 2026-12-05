@@ -810,10 +810,14 @@ std::basic_string<__charT> transform_runs(const __charT* __low, const __charT* _
 
 template <class __charT>
 long __hash_of(const std::basic_string<__charT>& s) noexcept {
-  unsigned long h = 14695981039346656037ul; // FNV-1a over the key
+  constexpr unsigned long __offset =
+      sizeof(unsigned long) >= 8 ? static_cast<unsigned long>(14695981039346656037ull) : 2166136261ul;
+  constexpr unsigned long __prime =
+      sizeof(unsigned long) >= 8 ? static_cast<unsigned long>(1099511628211ull) : 16777619ul;
+  unsigned long h = __offset; // FNV-1a over the key
   for (__charT c : s) {
     h ^= static_cast<unsigned long>(static_cast<std::make_unsigned_t<__charT>>(c));
-    h *= 1099511628211ul;
+    h *= __prime;
   }
   return static_cast<long>(h);
 }

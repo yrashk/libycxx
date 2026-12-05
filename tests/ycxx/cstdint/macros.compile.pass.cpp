@@ -11,6 +11,7 @@
 // and UINTN_C expand to an integer constant expression of type int_leastN_t/uint_leastN_t
 // after promotion; INTMAX_C/UINTMAX_C to intmax_t/uintmax_t.
 // [cstdint.syn]: "#define __STDC_VERSION_STDINT_H__ 202311L".
+// REQUIRES: csignal
 #include <cstdint>
 #include <csignal>
 #include <cwchar>

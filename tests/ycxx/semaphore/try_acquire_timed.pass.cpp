@@ -3,6 +3,7 @@
 // *this until counter is greater than zero or until the timeout expires. If it is unblocked by
 // the timeout expiring, returns false." The timeout is [thread.req.timing]'s.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <semaphore>
 #include <thread>
 #include <chrono>

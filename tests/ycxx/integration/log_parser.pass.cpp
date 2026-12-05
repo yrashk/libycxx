@@ -12,6 +12,7 @@
 //   <locale>/<format>: format(loc, "{:L}", n) uses loc's numpunct grouping and thousands
 //     separator ([format.string.std]/17).
 //   <map>, <algorithm>: grouping and a stable, deterministic ordering.
+// REQUIRES: filesystem
 #include <algorithm>
 #include <chrono>
 #include <filesystem>

@@ -13,12 +13,18 @@
 #include <langinfo.h>
 #include <locale.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h> // _exit: <stdlib.h> would clash with check.hpp's abort()
 #if __has_include(<xlocale.h>)
 #  include <xlocale.h>
 #endif
 
 inline bool c_has_locale(const char* name) {
+#ifdef __wasi__
+  // wasi-libc stubs newlocale() to succeed for any non-null name, returning the C locale.
+  if (!name || (strcmp(name, "C") != 0 && strcmp(name, "POSIX") != 0 && name[0] != '\0'))
+    return false;
+#endif
   locale_t l = newlocale(LC_ALL_MASK, name, (locale_t)0);
   if (l == (locale_t)0)
     return false;
@@ -29,7 +35,7 @@ inline bool c_has_locale(const char* name) {
 // name, if the C library has it; otherwise the test ends as UNSUPPORTED.
 inline const char* require_locale(const char* name) {
   if (!c_has_locale(name)) {
-    printf("UNSUPPORTED: named locale %s not installed (tools/ci/gen-locales generates it)\n", name);
+    printf("UNSUPPORTED: named locale %s not installed (tools/ci/gen-locales generates it)\n", name ? name : "(null)");
     fflush(stdout);
     _exit(77);
   }
@@ -39,9 +45,14 @@ inline const char* require_locale(const char* name) {
 // Runs f() with the calling thread's C locale set to name; returns what f returns.
 template <class F>
 auto in_c_locale(const char* name, F f) {
+  if (!c_has_locale(name)) {
+    printf("UNSUPPORTED: named locale %s not installed\n", name ? name : "(null)");
+    fflush(stdout);
+    _exit(77);
+  }
   locale_t l = newlocale(LC_ALL_MASK, name, (locale_t)0);
   if (l == (locale_t)0) {
-    printf("UNSUPPORTED: named locale %s not installed\n", name);
+    printf("UNSUPPORTED: named locale %s not installed\n", name ? name : "(null)");
     fflush(stdout);
     _exit(77);
   }

@@ -15,6 +15,7 @@
 //     the receiver completes when the loop runs, and with set_stopped when
 //     stop was requested through the receiver's environment (the proxy forwards the stop token).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <cstddef>
 #include <memory>

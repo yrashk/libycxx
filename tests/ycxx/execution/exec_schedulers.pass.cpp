@@ -12,6 +12,7 @@
 //   [exec.affine]: affine(sndr) completes on the receiver's start scheduler.
 //   [exec.inline.scheduler]: inline_scheduler's schedule sender completes in start.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <thread>
 #include <type_traits>

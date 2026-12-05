@@ -18,6 +18,10 @@
 
 #if !_YCXX_HOSTED
 #  define WEOF (static_cast<__WINT_TYPE__>(-1))
+#elif _YCXX_TARGET_WASI
+// wasi-libc defines WEOF as unsigned int while wint_t is int; C23 7.31.1 requires type wint_t.
+#  undef WEOF
+#  define WEOF (static_cast<__WINT_TYPE__>(-1))
 #endif
 
 #if _YCXX_HOSTED

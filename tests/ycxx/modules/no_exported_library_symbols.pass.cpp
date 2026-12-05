@@ -9,6 +9,7 @@
 // FLAGS: -rdynamic -pthread
 // UNSUPPORTED-SANITIZER: asan,ubsan,tsan  the sanitizer runtimes export symbols (and allocation functions) of their own
 // REQUIRES: exceptions
+// REQUIRES: threads
 import std.compat;
 #include "module_check.hpp"
 

@@ -3,6 +3,7 @@
 // then assigns the state of x to *this and sets x to a default constructed state." /11: move
 // construction transfers the stop source; "x.ssource.stop_possible() is false".
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <stop_token>
 #include <atomic>

@@ -19,6 +19,7 @@
 // std::terminate also fails.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>

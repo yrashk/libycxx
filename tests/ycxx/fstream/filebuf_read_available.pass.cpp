@@ -5,6 +5,7 @@
 // waited for 4096 bytes or the end of the file would never return, and the watchdog ends the
 // test). Narrow, wide (converted through codecvt<wchar_t, char>) and unbuffered (setbuf(0, 0))
 // filebufs; after the writer closes, the rest is read and the end of the file is seen.
+// REQUIRES: posix-process
 #include <atomic>
 #include <fstream>
 #include <string>

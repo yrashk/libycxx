@@ -13,6 +13,7 @@
 // once_flag, guarded only by the total order).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <mutex>
 #include <thread>

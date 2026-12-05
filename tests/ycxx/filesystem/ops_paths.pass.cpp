@@ -3,6 +3,7 @@
 // [fs.op.absolute]: absolute(p) for a relative p is current_path() / p (POSIX); an absolute p
 // is unchanged. [fs.op.relative], [fs.op.proximate]: relative(p, base) is
 // weakly_canonical(p).lexically_relative(weakly_canonical(base)).
+// REQUIRES: filesystem
 #include <filesystem>
 #include <cstdlib>
 #include "check.hpp"

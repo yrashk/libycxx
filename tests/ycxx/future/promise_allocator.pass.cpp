@@ -1,5 +1,6 @@
 // [futures.promise]/4: promise(allocator_arg_t, const Allocator& a) "uses the
 // allocator a to allocate memory for the shared state".
+// REQUIRES: threads
 #include <future>
 #include <memory>
 #include <cstddef>

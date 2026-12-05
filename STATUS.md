@@ -421,10 +421,12 @@ Clang the features it lacks (constant-evaluation throws, contracts, reflection, 
 every header of [compliance]'s Table 27 compiles with `-ffreestanding -nostdlib -nostdinc
 -fno-exceptions -fno-rtti`; the smoke test (which also uses the freestanding parts of `<cstdlib>`,
 `<cstring>`, `<cwchar>`, `<cerrno>`, `<cstdarg>`, `<stdbit.h>`, `<system_error>`) links on
-x86_64-unknown-none-elf and riscv64-unknown-elf (Clang) and x86_64 (GCC). Header lists: see
-`tools/headers.py` (CORE, FREESTANDING_SUBSET, FREESTANDING_REQUIRED). The C headers' freestanding
-subsets (DECISIONS §3) need from the environment only memcpy/memmove/memset/memcmp (as the
-compilers do) and, when called, abort/atexit/at_quick_exit/exit/_Exit/quick_exit.
+x86_64-unknown-none-elf, riscv64-unknown-elf, wasm32-unknown-unknown and wasm64-unknown-unknown
+(Clang; the WebAssembly targets link with `wasm-ld` and run under `wasmtime` when available, #175)
+and x86_64 (GCC). Header lists: see `tools/headers.py` (CORE, FREESTANDING_SUBSET,
+FREESTANDING_REQUIRED). The C headers' freestanding subsets (DECISIONS §3) need from the
+environment only memcpy/memmove/memset/memcmp (as the compilers do) and, when called,
+abort/atexit/at_quick_exit/exit/_Exit/quick_exit.
 CMake builds the freestanding runtime archive for the compiler's target with
 `-DYCXX_FREESTANDING_RUNTIME=ON` and installs it as `ycxx::freestanding`; `tests/cmake/run.sh`
 links the smoke program with the installed archive.

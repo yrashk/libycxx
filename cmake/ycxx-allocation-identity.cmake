@@ -11,8 +11,8 @@ function(ycxx_allocation_identity_header output)
   # Compile the actual operator aliases to select the size_t code in their mangling.
   foreach(code m j)
     string(CONFIGURE [=[
-#ifndef __ELF__
-#error This probe is for ELF function aliases
+#if !defined(__ELF__) && !defined(__wasm__)
+#error This probe is for ELF and WebAssembly function aliases
 #endif
 using size_t = decltype(sizeof(0));
 namespace std { enum class align_val_t : size_t; }

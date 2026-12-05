@@ -238,17 +238,34 @@
 #define _YCXX_ATOMIC_LONG_LOCK_FREE __GCC_ATOMIC_LONG_LOCK_FREE
 #define _YCXX_ATOMIC_LLONG_LOCK_FREE __GCC_ATOMIC_LLONG_LOCK_FREE
 #define _YCXX_ATOMIC_POINTER_LOCK_FREE __GCC_ATOMIC_POINTER_LOCK_FREE
-// The target's C library family: Darwin (Apple's libSystem, BSD heritage) or the Linux C
-// libraries (glibc, musl), which are also the default for bare-metal targets. Core spells out
-// some of the C library's values without its headers: the errno numbers (std::errc and the
-// freestanding <cerrno>), the FP_* classification macros, mbstate_t's layout. Those macros must
-// be usable in #if, so the freestanding headers that define them test this switch; everything
-// else uses cfg::darwin. Each value is checked against the C library's headers when libycxx is
-// built or a hosted header is used (<system_error>, <cwchar>, src/hosted/cmath_check.cpp).
+// The target's C library family: Darwin (Apple's libSystem, BSD heritage), WASI (wasi-libc,
+// WASI preview 1), or the Linux C libraries (glibc, musl), which are also the default for
+// bare-metal targets. Core spells out some of the C library's values without its headers: the
+// errno numbers (std::errc and the freestanding <cerrno>), the FP_* classification macros,
+// mbstate_t's layout. Those macros must be usable in #if, so the freestanding headers that define
+// them test _YCXX_TARGET_DARWIN and _YCXX_TARGET_WASI; everything else uses cfg::darwin and
+// cfg::wasi. Each value is checked against the C library's headers when libycxx is built or a
+// hosted header is used (<system_error>, <cwchar>, src/hosted/cmath_check.cpp).
 #if defined(__APPLE__)
 #  define _YCXX_TARGET_DARWIN 1
 #else
 #  define _YCXX_TARGET_DARWIN 0
+#endif
+#if defined(__wasi__)
+#  define _YCXX_TARGET_WASI 1
+#else
+#  define _YCXX_TARGET_WASI 0
+#endif
+// Whether __attribute__((__musttail__)) is available on this target: WebAssembly requires the
+// tail-call feature (-mtail-call).
+#if defined(__has_attribute)
+#  if __has_attribute(__musttail__) && (!defined(__wasm__) || defined(__wasm_tail_call__))
+#    define _YCXX_HAS_MUSTTAIL 1
+#  else
+#    define _YCXX_HAS_MUSTTAIL 0
+#  endif
+#else
+#  define _YCXX_HAS_MUSTTAIL 0
 #endif
 // What the C library provides, where the preprocessor cannot see it: <ycxx/generated/c_library.hpp>,
 // generated in the build tree by cmake/ycxx-c-library.cmake from probes compiled against the C
@@ -361,9 +378,11 @@
 // math_errhandling: glibc and musl set errno unless the program is built with -fno-math-errno.
 // Darwin's libm never sets errno: it reports errors through the floating-point exception flags
 // only (its <math.h> defines math_errhandling as a run-time call, __math_errhandling(), which is
-// not a constant expression; Clang defaults to -fno-math-errno there). So on Darwin libycxx's
-// value is MATH_ERREXCEPT whatever the options: -fmath-errno cannot make that libm set errno.
-#if defined(__NO_MATH_ERRNO__) || defined(__APPLE__)
+// not a constant expression; Clang defaults to -fno-math-errno there). WASI's wasi-libc likewise
+// defines math_errhandling as MATH_ERREXCEPT even under -fmath-errno. So on Darwin and WASI
+// libycxx's value is MATH_ERREXCEPT whatever the options: -fmath-errno cannot make those libms
+// set errno.
+#if defined(__NO_MATH_ERRNO__) || defined(__APPLE__) || defined(__wasi__)
 #  define _YCXX_MATH_ERRNO 0
 #else
 #  define _YCXX_MATH_ERRNO 1
@@ -376,9 +395,9 @@
 #  define _YCXX_FP_ILOGB0 (-2147483647 - 1)
 #endif
 // FP_ILOGBNAN: what the C library's ilogb returns for a NaN (glibc: INT_MIN on x86, INT_MAX
-// elsewhere; Darwin: INT_MIN on every architecture). src/hosted/cmath_check.cpp verifies it
+// elsewhere; Darwin and WASI: INT_MIN on every architecture). src/hosted/cmath_check.cpp verifies it
 // against <math.h>.
-#if defined(__x86_64__) || defined(__i386__) || defined(__APPLE__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__APPLE__) || defined(__wasi__)
 #  define _YCXX_FP_ILOGBNAN (-2147483647 - 1)
 #else
 #  define _YCXX_FP_ILOGBNAN 2147483647
@@ -401,18 +420,19 @@ inline constexpr bool __constexpr_throw = true;
 inline constexpr bool __constexpr_throw = false;
 #endif
 
-// The target's C library family (see _YCXX_TARGET_DARWIN): Darwin's libSystem, or else the Linux
-// C libraries' conventions.
+// The target's C library family (see _YCXX_TARGET_DARWIN, _YCXX_TARGET_WASI): Darwin's libSystem,
+// WASI's wasi-libc, or else the Linux C libraries' conventions.
 inline constexpr bool __darwin = _YCXX_TARGET_DARWIN;
+inline constexpr bool __wasi = _YCXX_TARGET_WASI;
 // mbstate_t's layout in the C library ([cwchar.syn]; core defines std::mbstate_t without it):
-// glibc and musl 8 bytes aligned to 4; Darwin a union of char[128] and long long.
+// glibc, musl and wasi-libc 8 bytes aligned to 4; Darwin a union of char[128] and long long.
 inline constexpr unsigned long __mbstate_size = __darwin ? 128 : 8;
 inline constexpr unsigned long __mbstate_align = __darwin ? 8 : 4;
 // Whether the C library's libm has the binary128 functions of ISO/IEC 9899:2024 Annex H
 // (acosf128, ..., which <cmath> calls through __builtin_*f128 for std::float128_t when no
-// standard type has its format): glibc does (2.26 and later); Darwin's libm does not, so there
+// standard type has its format): glibc does (2.26 and later); Darwin and WASI do not, so there
 // libycxx's own implementations compute float128_t at run time too (ycxx/core/cmath_impl.hpp).
-inline constexpr bool __c_math_float128 = !__darwin;
+inline constexpr bool __c_math_float128 = !__darwin && !__wasi;
 // Whether init_priority orders static initialization across object files (_YCXX_HAS_INIT_PRIORITY).
 inline constexpr bool __init_priority = _YCXX_HAS_INIT_PRIORITY;
 // Clang's Apple arm64 C++ ABI marks a type_info whose object may be duplicated across linked
@@ -460,7 +480,7 @@ inline constexpr bool __has_int128 = true;
 inline constexpr bool __has_int128 = false;
 #endif
 // Integer division by zero raises a hardware trap (numeric_limits<int>::traps).
-#if defined(__x86_64__) || defined(__i386__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__wasm__)
 inline constexpr bool __integer_division_traps = true;
 #else
 inline constexpr bool __integer_division_traps = false;

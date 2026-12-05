@@ -61,6 +61,8 @@ tests/cmake/run.sh                    # CMake package and toolchain file (YCXX_T
 tools/run-conformance ycxx clang      # libycxx's own spec-derived suite (tests/ycxx)
 tools/run-conformance ycxx wasm32-wasip1        # own suite cross-compiled for WASI and run under wasmtime
 tools/test -c wasm32-wasip1 build ycxx          # configure/build build/wasm32-wasip1 and run the own suite
+tools/test -c wasm64-wasip1 policy build        # configure/build build/wasm64-wasip1 (raw WASI, no sysroot)
+tools/check_wasm64.sh                           # validate and run tests/wasm64 under wasm-validate + wasmtime
 tools/run-conformance libcxx gcc <dirs>     # libc++'s tests (run only)
 tools/run-conformance libstdcxx gcc <dirs>  # libstdc++'s testsuite (run only)
 ```
@@ -70,6 +72,14 @@ For `wasm32-wasip1`, `tools/run-conformance` and `tools/test` reuse an existing
 (`YCXX_WASI_SYSROOT` / `WASI_SYSROOT`, `YCXX_WASI_BUILTINS` when host Clang does not ship Wasm
 compiler-rt builtins), and execute test binaries under `wasmtime` (`YCXX_WASMTIME` overrides the
 `wasmtime` executable on `PATH`) with `--dir=. --dir=.::/tmp --env TMPDIR=/tmp`.
+
+For `wasm64-wasip1`, `tools/test -c wasm64-wasip1 build` configures `build/wasm64-wasip1` with
+`cmake/ycxx-wasm-toolchain.cmake` and `YCXX_PAL=wasi` using the raw `wasi_snapshot_preview1`
+hosted layers (`abort`, `memory`, `console`, `clock`, `random`, `environment`) and
+`libycxx-wasi-crt.a`, requiring no external WASI sysroot or compiler-rt archive.
+`tools/check_wasm64.sh` compiles and links `tests/wasm64/` through `build/wasm64-wasip1/bin/ycxx-c++`
+and `bin/ycxx-cc`, validates each module with `wasm-validate --enable-memory64`, and runs it under
+both `wasmtime -W memory64=y` and default `wasmtime`.
 
 The libc++ and libstdc++ suites are run only, never copied into this repository.
 `tools/fetch-suites` downloads the pinned versions into `~/.local/share/ycxx/suites`

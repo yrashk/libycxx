@@ -107,19 +107,25 @@ ycxx_wasmtime_cmd() {
         fi ;;
       *)
         ycxx__wt=$(command -v "${YCXX_WASMTIME}" 2>/dev/null || true)
-        if [ -n "${ycxx__wt}" ] && [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
-          ycxx_wasmtime=$YCXX_WASMTIME
-          return 0
-        fi ;;
+        case ${ycxx__wt} in
+          /*)
+            if [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
+              ycxx_wasmtime=$YCXX_WASMTIME
+              return 0
+            fi ;;
+        esac ;;
     esac
     echo "error: YCXX_WASMTIME='${YCXX_WASMTIME}' not found or not executable" >&2
     return 1
   fi
   ycxx__wt=$(command -v wasmtime 2>/dev/null || true)
-  if [ -n "${ycxx__wt}" ] && [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
-    ycxx_wasmtime=wasmtime
-    return 0
-  fi
+  case ${ycxx__wt} in
+    /*)
+      if [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
+        ycxx_wasmtime=wasmtime
+        return 0
+      fi ;;
+  esac
   echo "error: wasmtime not found on PATH (required to run WebAssembly conformance tests; install wasmtime or set YCXX_WASMTIME)" >&2
   return 1
 }

@@ -35,7 +35,7 @@ inline bool c_has_locale(const char* name) {
 // name, if the C library has it; otherwise the test ends as UNSUPPORTED.
 inline const char* require_locale(const char* name) {
   if (!c_has_locale(name)) {
-    printf("UNSUPPORTED: named locale %s not installed (tools/ci/gen-locales generates it)\n", name);
+    printf("UNSUPPORTED: named locale %s not installed (tools/ci/gen-locales generates it)\n", name ? name : "(null)");
     fflush(stdout);
     _exit(77);
   }

@@ -437,9 +437,11 @@ links the smoke program with the installed archive.
 `-DYCXX_PAL=none` with `YCXX_HOSTED_LAYERS` builds the hosted library from the integrator's
 providers. The layers and their primitives (`include/ycxx/pal.h`) are `abort` (always), `memory`,
 `console`, `clock`, `threads`, `random`, `files`, `environment`, `debug` and `clib` (the C
-library). `YCXX_PAL=wasi` selects the WASI Preview 1 PAL (`abort`, `memory`, `console`, `clock`,
-`random`, `environment`, `clib`, single-threaded; `src/pal/wasi/`). `YCXX_PAL=posix`, the default,
-is unchanged.
+library). `YCXX_PAL=wasi` selects the single-threaded WASI Preview 1 PAL: with `clib` (`wasm32-wasip1`,
+`src/pal/wasi/`, defaulting to `abort`, `memory`, `console`, `clock`, `random`, `environment`, `clib`),
+or without `clib` (default on `wasm64-wasip1` when no sysroot is configured: raw `wasi_snapshot_preview1`
+layers in `src/pal/wasi/raw/` providing `abort`, `memory`, `console`, `clock`, `random`, `environment`,
+plus the minimal static CRT `libycxx-wasi-crt.a`). `YCXX_PAL=posix`, the default, is unchanged.
 
 Status of the examples in `examples/hosted-layers` (`tests/cmake/run.sh`, part 11):
 
@@ -576,10 +578,11 @@ Known gaps and platform differences on macOS:
   warns about duplicate libraries (harmless).
 
 ## WebAssembly (WASI)
-Target: `wasm32-wasip1` hosted (`YCXX_PAL=wasi`, `-fno-exceptions`) and freestanding
-`wasm32-unknown-unknown` / `wasm64-unknown-unknown` (`tools/check_freestanding.sh`), built with
-Clang 23.1, `wasm-ld` (LLD 23.1), `wasi-sysroot` 34.0, and `libclang_rt.builtins.a`, and executed
-under `wasmtime 48.0.11` ([#175](https://github.com/yrashk/libycxx/issues/175)).
+Targets:
+- `wasm32-wasip1` hosted (`YCXX_PAL=wasi`, `-fno-exceptions`, with `clib` via `wasi-sysroot` 34.0 and `libclang_rt.builtins.a`),
+- `wasm64-wasip1` hosted (`YCXX_PAL=wasi`, `-fno-exceptions`, without `clib` via raw `wasi_snapshot_preview1` PAL layers `abort`, `memory`, `console`, `clock`, `random`, `environment` and `libycxx-wasi-crt.a` — zero external sysroot or compiler-rt archive required),
+- freestanding `wasm32-unknown-unknown` and `wasm64-unknown-unknown` (`tools/check_freestanding.sh`),
+built with Clang 23.1 and `wasm-ld` (LLD 23.1), validated with `wasm-validate` (`wabt 1.0.36`), and executed under `wasmtime 48.0.11` ([#175](https://github.com/yrashk/libycxx/issues/175)).
 
 How to run:
 - `tools/run-conformance ycxx wasm32-wasip1 [subdirs...]` (or `tools/test -c wasm32-wasip1 build ycxx`)
@@ -588,23 +591,50 @@ How to run:
 - `YCXX_HARDENED=1 tools/run-conformance ycxx wasm32-wasip1 precondition` runs the hardened
   precondition death tests, verifying `wasmtime` exit status `134` with an anchored
   ``wasm trap: wasm `unreachable` instruction executed`` block.
+- `tools/test -c wasm64-wasip1 policy build` (or configuring `build/wasm64-wasip1` with
+  `cmake/ycxx-wasm-toolchain.cmake` and `-DYCXX_WASM_TARGET=wasm64-wasip1 -DYCXX_PAL=wasi`) builds
+  the no-`clib` `wasm64-wasip1` runtime; `tools/check_wasm64.sh` builds, validates every binary
+  with `wasm-validate --enable-memory64`, and runs `tests/wasm64/` under both
+  `wasmtime -W memory64=y` and default `wasmtime`.
 
-Own-suite results (`wasm32-wasip1`, 3027 tests): 2196 pass / 0 fail / 16 xfail / 815 unsupported
-(default); hardened `precondition/` (69 death tests): 67 pass / 0 fail / 0 xfail / 2 unsupported.
+Results:
+- `wasm32-wasip1` own suite (3027 tests): 2196 pass / 0 fail / 16 xfail / 815 unsupported
+  (default); hardened `precondition/` (69 death tests): 67 pass / 0 fail / 0 xfail / 2 unsupported.
+- `wasm64-wasip1` runtime suite (`tools/check_wasm64.sh`, 10/10 checks passing): wrapper queries,
+  C smoke (`bin/ycxx-cc`), containers & aligned `operator new`/`delete` & coalescing allocator
+  reuse with bounded linear-memory growth, `std::print`/`std::println`/`std::format` (`{:L}`),
+  `system_clock`/`steady_clock`, `std::random_device` + large `ycxx_pal_random` reads,
+  `std::system_error`/`generic_category`, `std::text_encoding::environment()` (`UTF-8`),
+  `<charconv>` (int/float/double/`long double`), 128-bit integer builtins, `<ranges>`/`<optional>`/
+  `<variant>`/`<expected>`, RTTI & `dynamic_cast`, global ctor/dtor & `atexit` LIFO lifecycle,
+  `main(int, char**)` WASI argv widening, `ycxx_pal_abort` trap (`rc=134`), and absent-layer
+  compile errors (`std::thread`, `<iostream>`).
 
 Ported:
 - C-library values core spells out, selected once in `config.hpp` (`_YCXX_TARGET_WASI`,
   `cfg::wasi`): WASI preview 1 `errc` / `<cerrno>` numbers, `math_errhandling` (`MATH_ERREXCEPT`),
   `FP_ILOGBNAN` (`INT_MIN`), `mbstate_t` (8 bytes, aligned to 4), 32-bit WebAssembly static-local
-  guard word (`cfg::guard_32bit`), and trapping integer division (`cfg::integer_division_traps`).
-- Per-layer WASI Preview 1 PAL (`src/pal/wasi/pal{,_memory,_console,_clock,_random,_env}.c`) with
-  hidden visibility, `ycxx_pal_single_threaded == 1`, single-threaded fallbacks for `threads` and
-  `debug`, and `<ycxx/generated/hosted_layers.hpp>` subset validation.
+  guard word (`cfg::guard_32bit`, false on `wasm64`), and trapping integer division
+  (`cfg::integer_division_traps`).
+- Per-layer WASI Preview 1 PALs with hidden visibility, `ycxx_pal_single_threaded == 1`,
+  single-threaded fallbacks for `threads` and `debug`, and `<ycxx/generated/hosted_layers.hpp>`
+  subset validation:
+  - `src/pal/wasi/pal{,_memory,_console,_clock,_random,_env}.c` (`_ycxx_clib` on `wasm32-wasip1`);
+  - `src/pal/wasi/raw/pal{,_memory,_console,_clock,_random,_env}.c` (no-`clib` raw
+    `wasi_snapshot_preview1` imports using 32-bit WASI ABI pointers/structs with static low-memory
+    4 KiB bounce buffers for `>= 4 GiB` Memory64 addresses, a coalescing linear-memory free-list
+    allocator over `__builtin_wasm_memory_grow`, official WASI errno `0..76` descriptions, and
+    `"UTF-8"` encoding via `src/hosted/text_encoding_env.cpp`).
+- Minimal reusable raw-WASI CRT (`libycxx-wasi-crt.a` / `ycxx::wasi_crt` from
+  `src/pal/wasi/raw/crt_{start,atexit,mem,int128}.c`): `_start` calling `__wasm_call_ctors`,
+  WASI `args_sizes_get`/`args_get` pointer widening, weak dispatch for freestanding-mangled and C
+  `main` entry points, static LIFO `__cxa_atexit`/`__cxa_finalize`/`atexit`/`quick_exit`,
+  `-fno-builtin` memory/string primitives, and 128-bit integer compiler-rt helpers.
 - Consumer tooling (`cmake/ycxx-wasm-toolchain.cmake`, `cmake/ycxx-consumer.cmake`,
-  `cmake/ycxx-c++.in`): `bin/ycxx-c++` (strips `-latomic`, links `-lc-printscan-long-double` when
-  present in sysroot), `bin/ycxx-cc`, `pkg-config` files, `toolchain.cmake`, and
-  `CMAKE_CROSSCOMPILING_EMULATOR` detection so `cmake/ycxx-c-library.cmake` measures
-  `_PRINTF_NAN_LEN_MAX` (`4`) under `wasmtime`.
+  `cmake/ycxx-c++.in`): `bin/ycxx-c++`, `bin/ycxx-cc`, `pkg-config` files, `toolchain.cmake`,
+  `wasm32-wasip1` `-lc-printscan-long-double` & `CMAKE_CROSSCOMPILING_EMULATOR` probing
+  (`_PRINTF_NAN_LEN_MAX == 4`), and no-`clib` `wasm64-wasip1` `-ffreestanding -nostdinc` /
+  `-nostdlib -Wl,--entry=_start` wrapper & CMake consumer wiring.
 - `binary128` `long double` runtime `<cmath>`: `wasi-libc`'s `*l` libm functions truncate
   `binary128` to `double`, so `cfg::c_math_long_double` is `false` on WASI and `long double`
   runtime `<cmath>` routes through libycxx's soft multiprecision implementations (with out-of-line
@@ -612,7 +642,7 @@ Ported:
 - `<cuchar>` 8-byte `mbstate_t` support in `src/hosted/uchar.cpp` (compact 4-byte tail in bytes
   4..7 for `mbrtoc8`/`c8rtomb`, leaving `wasi-libc`'s 4-byte `mbrtowc` state untouched).
 - `<cinttypes>` C23 `PRIb*`/`SCNb*` fallback for WASI (`uint_fast16_t` is `unsigned int`), and
-  `<cwchar>` `WEOF` redefined with type `wint_t` (matching C23 7.31.1).
+  `<cwchar>` / `<cwctype>` `WEOF` redefined with type `wint_t` (matching C23 7.31.1 / 7.30.1).
 - ILP32 fixes: width-matched FNV-1a constants in `<locale>`, 32-bit regex quantifier cap, and
   `-fno-exceptions` ABI runtime (`src/abi/exception_noeh.cpp`).
 
@@ -620,14 +650,20 @@ Known gaps and platform differences on WASI Preview 1:
 - Single-threaded, `-fno-exceptions` only (`threads`, `filesystem`, `tzdb`, `debug`/`<stacktrace>`,
   `posix-process`, `shared-libs`, `fenv-rounding`, and C++20 `MODULES:` are absent/unsupported;
   gated via positive capability features in `tests/ycxx/lit.cfg.py`).
-- `wasi-sysroot` 34.0 C-library omissions and quirks: `<csetjmp>` and `<csignal>` require opt-in
-  emulation flags (`csetjmp`, `csignal` features); `newlocale`/`setlocale` stubs accept any
-  non-null locale name (`support/named_locale.hpp` reports non-C locales unsupported on WASI, and
-  `clocale/setlocale_localeconv` is `XFAIL: any-wasi`); `printf`/`scanf` lack C23 `%b`/`%wN`
-  (`cstdio/c23_conversions`), `<stdio.h>` omits `L_tmpnam` (`cstdio/stdio_h_global_names`) and
-  `tmpfile` (`print/print_every_kind`, `print/print_stdout`), `<time.h>` omits `tzset`
-  (`ctime/c23_functions`); `<math.h>` declares non-standard `pow10` (excluded on `__wasi__` in
-  `support/nasty_macros.hpp`).
+- On `wasm64-wasip1` (no `clib` layer until a 64-bit WASI C sysroot and compiler-rt builtins exist):
+  `clib`-dependent headers (`<iostream>`, `<fstream>`, `<locale>`, `<regex>`, `<cstdio>`, etc.),
+  runtime `float`/`double` `libm` transcendentals, and runtime `long double` soft-fp arithmetic
+  (`__*tf*`) are unavailable; core headers, containers, `<format>`, `<print>`, `<chrono>` clocks,
+  `<random>`, `<system_error>`, `<text_encoding>`, `<charconv>` (including `long double`), and
+  RTTI/`dynamic_cast` all work natively.
+- `wasi-sysroot` 34.0 C-library omissions and quirks (`wasm32-wasip1`): `<csetjmp>` and `<csignal>`
+  require opt-in emulation flags (`csetjmp`, `csignal` features); `newlocale`/`setlocale` stubs
+  accept any non-null locale name (`support/named_locale.hpp` reports non-C locales unsupported on
+  WASI, and `clocale/setlocale_localeconv` is `XFAIL: any-wasi`); `printf`/`scanf` lack C23
+  `%b`/`%wN` (`cstdio/c23_conversions`), `<stdio.h>` omits `L_tmpnam`
+  (`cstdio/stdio_h_global_names`) and `tmpfile` (`print/print_every_kind`, `print/print_stdout`),
+  `<time.h>` omits `tzset` (`ctime/c23_functions`); `<math.h>` declares non-standard `pow10`
+  (excluded on `__wasi__` in `support/nasty_macros.hpp`).
 
 ## Real-world projects (runs of 2026-10-07)
 `tools/realworld` (stage `realworld` of `tools/test`; nightly in `full.yml`) builds 19 open-source

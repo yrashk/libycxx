@@ -30,7 +30,7 @@
 #                 the projects; writes build/test-logs/realworld-<cc>.html)
 #
 # Options:
-#   -c, --compiler gcc|clang|wasm32-wasip1  only this compiler/target (repeatable; default gcc clang)
+#   -c, --compiler gcc|clang|wasm32-wasip1|wasm64-wasip1  only this compiler/target (repeatable; default gcc clang)
 #   -f, --filter DIR           suite stages: only tests under DIR (repeatable)
 #   -j, --jobs N               parallel jobs for ninja and lit
 #   -s, --sanitizer LIST       suite and realworld stages: build tests with -fsanitize (asan, ubsan, tsan) and
@@ -111,7 +111,7 @@ has_wasm=0
 for c in $compilers; do
   case $c in
     gcc|clang) ;;
-    wasm32-wasip1) has_wasm=1 ;;
+    wasm32-wasip1|wasm64-wasip1) has_wasm=1 ;;
     *) echo "tools/test: unknown compiler '$c'" >&2; exit 2 ;;
   esac
 done
@@ -138,6 +138,14 @@ if [ "$has_wasm" = 1 ]; then
     *" libcxx "*|*" libstdcxx "*|*" cmake "*|*" realworld "*)
       echo "tools/test: libcxx, libstdcxx, cmake and realworld stages are not supported for WebAssembly targets" >&2
       exit 2 ;;
+  esac
+  case " $compilers " in
+    *" wasm64-wasip1 "*)
+      case " $stages " in
+        *" ycxx "*)
+          echo "tools/test: wasm64-wasip1 builds without clib; run tools/check_wasm64.sh for its runtime suite (or pass 'policy build')" >&2
+          exit 2 ;;
+      esac ;;
   esac
 fi
 if [ "${YCXX_HARDENED:-0}" = 1 ] || [ -n "${ycxx_config_name}" ]; then
@@ -359,7 +367,10 @@ for stage in $stages; do
         if ycxx_is_wasm_target "$c"; then
           d=build/$c
           if [ ! -f "$d/build.ninja" ]; then
-            if ! ycxx_wasi_sdk_discover "$c" "$repo"; then
+            if [ "$c" = wasm64-wasip1 ]; then
+              ycxx_wasi_sysroot=${YCXX_WASI_SYSROOT:-}
+              ycxx_wasi_builtins=${YCXX_WASI_BUILTINS:-}
+            elif ! ycxx_wasi_sdk_discover "$c" "$repo"; then
               record FAIL "$c RelWithDebInfo: configure ($d)" 0
               broken="$broken $c"
               finish_if_fail_fast

@@ -12,6 +12,10 @@ extern "C" {
   __ycxx_abi_throw_bad_array_new_length();
 }
 [[__gnu__::__visibility__("hidden")]] int __cxa_thread_atexit(void (*__dtor)(void*), void* __obj, void* __dso) noexcept {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_thread_atexit(__dtor, __obj, __dso);
+#else
+  return __ycxx_abi_thread_atexit(__dtor, __obj, __dso);
+#endif
 }
 } // extern "C"

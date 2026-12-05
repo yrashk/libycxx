@@ -535,6 +535,13 @@ inline constexpr int __simd_register_bytes = 16;
 // FLT_EVAL_METHOD (<cfloat>), which selects float_t and double_t (<cmath>).
 inline constexpr int __flt_eval_method = __FLT_EVAL_METHOD__;
 inline constexpr unsigned __pointer_bits = __SIZEOF_POINTER__ * __CHAR_BIT__;
+#if defined(__wasm__)
+inline constexpr bool __y_wasm = true;
+#else
+inline constexpr bool __y_wasm = false;
+#endif
+// 32-bit WebAssembly uses a 32-bit static-local guard word (wasm64 uses 64-bit).
+inline constexpr bool __guard_32bit = __y_wasm && __pointer_bits == 32;
 inline constexpr unsigned long __biggest_alignment = __BIGGEST_ALIGNMENT__;
 inline constexpr unsigned long __default_new_alignment = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
 } // namespace cfg

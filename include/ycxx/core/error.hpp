@@ -46,6 +46,7 @@ enum ycxx_error_kind : int {
   ycxx_error_filesystem_error,
   ycxx_error_nonexistent_local_time,
   ycxx_error_ambiguous_local_time,
+  ycxx_error_bad_typeid,
 };
 
 // Weak default: a strong definition anywhere in the program replaces it. Builds with the PAL's

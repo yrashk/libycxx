@@ -7,11 +7,15 @@
 namespace [[__gnu__::__visibility__("hidden")]] __ycxx { namespace __abi {
 
 std::exception_ptr __parallel_scheduler_bad_alloc() noexcept {
+#if _YCXX_HAS_EXCEPTIONS
   try {
     ::__ycxx::__detail::__raise_with(ycxx_error_bad_alloc, "std::bad_alloc", [] { return std::bad_alloc(); });
   } catch (...) {
     return std::current_exception();
   }
+#else
+  return std::make_exception_ptr(std::bad_alloc());
+#endif
 }
 
 }} // namespace __ycxx::__abi

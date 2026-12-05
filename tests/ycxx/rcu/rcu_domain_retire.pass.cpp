@@ -12,6 +12,7 @@
 // inside a region has not been reclaimed. [saferecl.rcu.base]/6: rcu_obj_base<T, D> is
 // trivially copyable when D is.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <rcu>
 #include <atomic>
 #include <memory>

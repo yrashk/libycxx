@@ -7,6 +7,7 @@
 //   when_all_with_variant(sndrs...) is when_all(into_variant(sndrs)...).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <exception>
 #include <stdexcept>

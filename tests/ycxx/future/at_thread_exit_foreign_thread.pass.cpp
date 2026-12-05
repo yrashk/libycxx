@@ -6,6 +6,7 @@
 // main thread). The destructors check that the actions are still pending.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <chrono>
 #include <condition_variable>

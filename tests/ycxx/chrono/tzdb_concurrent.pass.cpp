@@ -12,6 +12,9 @@
 // together, and checks every result against fixed values; one thread also calls reload_tzdb()
 // and remote_version() while the others use front(). Meant to be run under TSan.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
+// REQUIRES: tzdb
 #include <atomic>
 #include <chrono>
 #include <format>

@@ -13,6 +13,8 @@
 // Every function whose registration returned zero is called exactly once, in reverse order of
 // registration (per thread: registrations of one thread are sequenced).
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstdlib>
 #include <string>
 #include <thread>

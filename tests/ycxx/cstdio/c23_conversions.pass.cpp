@@ -13,6 +13,7 @@
 //     conversions f, F, e, E, g, G, a, A (no n-char-sequence in this check: none is printed for
 //     the plain quiet NaN).
 // XFAIL: any-darwin  Darwin's printf has no C23 b conversion (snprintf("%b", 5u) writes "b"); <cstdio> is the C library's (STATUS, macOS)
+// XFAIL: any-wasi wasi-libc printf/scanf lack C23 %b/%wN conversions (#175)
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

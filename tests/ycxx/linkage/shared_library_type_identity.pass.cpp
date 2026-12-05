@@ -24,6 +24,8 @@
 // knowing no shared libraries, says nothing about such a split.
 // FLAGS: -fPIC -pthread
 // SHARED: ../support/linkage/shared_types_lib.cpp
+// REQUIRES: threads
+// REQUIRES: shared-libs
 #include "../support/linkage/shared_types.hpp"
 #include <compare>
 #include <filesystem>

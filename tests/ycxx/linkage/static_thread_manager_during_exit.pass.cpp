@@ -17,6 +17,8 @@
 //     [syserr.errcat.objects]; [time.zone.db.access].
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <cerrno>
 #include <charconv>

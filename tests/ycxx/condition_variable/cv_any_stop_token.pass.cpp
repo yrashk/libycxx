@@ -4,6 +4,7 @@
 // request; no blocking if stop was already requested. wait_for / wait_until with a stop token
 // return pred() on timeout. The lock is held on return. Works with jthread's token.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <stop_token>

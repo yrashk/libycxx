@@ -5,6 +5,7 @@
 // succeeds when the counter is zero); acquire() blocks until it can decrement.
 // [semaphore.syn]: binary_semaphore is counting_semaphore<1>.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <semaphore>
 #include <thread>
 #include <atomic>

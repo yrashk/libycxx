@@ -9,6 +9,7 @@
 //   /2: on(sch, sndr) needs a scheduler, and a sender or a closure.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <thread>
 #include <tuple>

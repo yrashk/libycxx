@@ -8,6 +8,7 @@
 // observation that a slow wake-up of the waiting thread could make pass.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include <atomic>

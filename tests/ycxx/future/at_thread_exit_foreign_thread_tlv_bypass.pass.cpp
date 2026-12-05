@@ -4,5 +4,6 @@
 // them (DECISIONS §3).
 // FLAGS: -pthread -Wl,--wrap=__cxa_thread_atexit
 // REQUIRES: linux, exceptions
+// REQUIRES: threads
 #include "tlv_bypass.hpp"
 #include "at_thread_exit_foreign_thread.pass.cpp"

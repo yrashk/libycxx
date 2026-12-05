@@ -19,6 +19,7 @@
 // internal mutex (its own, or one shared between condition variables) while re-locking the
 // user lock deadlocks; the watchdog ends the test then.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <chrono>
 #include <condition_variable>

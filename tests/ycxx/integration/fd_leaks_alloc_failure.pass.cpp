@@ -18,6 +18,7 @@
 // about 17000 allocations, of which only a handful happen while a file is open.)
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>

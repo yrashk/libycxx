@@ -15,6 +15,7 @@
 // the test if a waiter is never unblocked.
 // FLAGS: -latomic -pthread
 // (-latomic: the toolchain's out-of-line atomics for types that are not lock-free; Clang does not link it implicitly)
+// REQUIRES: threads
 #include <atomic>
 #include <chrono>
 #include <memory>

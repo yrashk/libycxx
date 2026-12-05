@@ -5,6 +5,7 @@
 // the unlock. (Notifying after the unlock would touch a destroyed object; ThreadSanitizer
 // reports that as a race between the destruction and notify_all.)
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <new>

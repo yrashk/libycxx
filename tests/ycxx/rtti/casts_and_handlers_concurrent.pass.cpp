@@ -8,6 +8,7 @@
 // bad_cast. Handlers: T an unambiguous public base of E (3.2), i.e. is_convertible_v<E*, T*>.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include <type_traits>

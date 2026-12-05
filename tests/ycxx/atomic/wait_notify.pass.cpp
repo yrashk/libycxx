@@ -6,6 +6,7 @@
 // FLAGS: -latomic -pthread
 // (-latomic: the toolchain's out-of-line atomics for types that are not lock-free; Clang does not link it implicitly)
 // COUNTERPART: libstdcxx:29_atomics/atomic_integral/wait_notify.cc
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include <vector>

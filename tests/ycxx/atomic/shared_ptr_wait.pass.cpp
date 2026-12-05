@@ -6,6 +6,7 @@
 // ownership, and for an empty versus a non-empty null pointer. /23, /25: notify_one / notify_all.
 // The same for atomic<weak_ptr<T>> ([util.smartptr.atomic.weak]).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <memory>
 #include <atomic>
 #include <thread>

@@ -15,6 +15,7 @@
 //   [fs.dir.itr.members]/2-3, [fs.err.report]/3: directory_iterator(missing, ec) sets ec
 //     (and, [fs.class.directory.iterator.general]/3, is then the end iterator), as for a
 //     regular file; [fs.dir.itr.nonmembers]/2-3: begin(it) is it, end(it) the end iterator.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <cstdint>
 #include <system_error>

@@ -6,6 +6,7 @@
 // with follow_directory_symlink. /24: pop() at depth 0 is the end iterator; deeper, it leaves the
 // current directory and continues in the parent. /21: increment(ec) clears ec on success.
 // Entries come in an unspecified order, so the checks do not depend on it.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <set>
 #include <string>

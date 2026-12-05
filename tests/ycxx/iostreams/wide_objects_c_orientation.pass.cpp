@@ -18,6 +18,7 @@
 //   fgetwc; rdbuf()->sungetc() after sgetn gives the last character back; stdin becomes
 //   wide-oriented.
 // COUNTERPART: libstdcxx:27_io/objects/wchar_t/(9662|12048-2|12048-4).cc
+// REQUIRES: posix-process
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>

@@ -2,6 +2,7 @@
 // "is >> quoted(tmp); p = tmp;". [fs.path.native.obs], [fs.path.generic.obs]: string(),
 // u8string(), u16string(), u32string(), wstring(), generic_string() (POSIX: '/' separators),
 // c_str() == native().c_str(), implicit conversion to string_type.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <sstream>
 #include <string>

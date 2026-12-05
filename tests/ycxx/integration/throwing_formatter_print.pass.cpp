@@ -18,6 +18,7 @@
 //   !uncaught_exceptions(): no sync while the formatter's exception propagates.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <cstdio>
 #include <format>
 #include <ostream>

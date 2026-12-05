@@ -5,6 +5,7 @@
 // is the errc value.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <thread>
 #include <system_error>
 #include <atomic>

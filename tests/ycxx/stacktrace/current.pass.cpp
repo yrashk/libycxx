@@ -6,6 +6,7 @@
 // the frames; at throws out_of_range past the end; == compares element-wise; std::stacktrace
 // is basic_stacktrace<allocator<stacktrace_entry>>; hash, to_string and operator<< exist.
 // REQUIRES: exceptions
+// REQUIRES: stacktrace
 #include <stacktrace>
 #include <algorithm>
 #include <functional>

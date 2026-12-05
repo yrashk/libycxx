@@ -7,6 +7,7 @@
 // [fs.op.is.empty], [fs.op.read.symlink], [fs.op.canonical]/1 (p must exist).
 // [fs.filesystem.error.members]: what() includes the paths (checked only for non-emptiness).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

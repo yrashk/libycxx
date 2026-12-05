@@ -5,6 +5,7 @@
 // '>'); /14 hash<thread::id> is enabled. [thread.thread.this]: this_thread::get_id().
 // FLAGS: -pthread
 // COUNTERPART: libcxx:thread/thread.threads/thread.thread.class/thread.thread.id/format.pass.cpp
+// REQUIRES: threads
 #include <thread>
 #include <compare>
 #include <format>

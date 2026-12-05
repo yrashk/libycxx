@@ -3,6 +3,7 @@
 // does nothing. Errors (missing source) are reported per [fs.err.report] (the ec overload is
 // noexcept and sets ec; the throwing overload passes both paths to filesystem_error).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <system_error>
 #include "check.hpp"

@@ -9,6 +9,7 @@
 // deleter's own evaluation, in progress, cannot be (STATUS "Draft issues noticed").
 // Each scenario runs in a child process with an alarm: a barrier that never returns ends it.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <rcu>
 #include <thread>

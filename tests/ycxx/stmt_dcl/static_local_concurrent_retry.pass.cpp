@@ -4,6 +4,7 @@
 // attempt must therefore let a waiting thread run the initializer itself.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <pthread.h>
 #include <sched.h>

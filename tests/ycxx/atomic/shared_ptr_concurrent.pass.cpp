@@ -7,6 +7,7 @@
 // duplicate nodes; concurrent store/load never yield a destroyed or torn object; every object is
 // destroyed exactly once.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <memory>
 #include <atomic>
 #include <thread>

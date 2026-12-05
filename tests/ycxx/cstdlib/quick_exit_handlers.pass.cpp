@@ -21,6 +21,8 @@
 // the library either, so they are all still usable.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstdlib>
 #include <exception>
 #include <format>

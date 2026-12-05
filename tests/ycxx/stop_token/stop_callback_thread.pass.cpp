@@ -4,6 +4,7 @@
 // true." /3.3.3: destroying a stop_callback while its callback is executing on another thread
 // blocks until it returns. Concurrent request_stop: exactly one returns true.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <stop_token>
 #include <thread>
 #include <atomic>

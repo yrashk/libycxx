@@ -6,6 +6,7 @@
 // [mem.res.pool.overview]/1.4) concurrently; every live block keeps its contents, so no two
 // live blocks overlap. Afterwards release() / destruction return everything upstream
 // ([mem.res.pool.mem]/1, [mem.res.pool.ctor]/4).
+// REQUIRES: threads
 #include <memory_resource>
 #include <atomic>
 #include <cstddef>

@@ -14,6 +14,7 @@
 // for a program-defined TimeZonePtr.
 // (IANA data: America/New_York EST -5 / EDT -4, Asia/Kolkata IST +5:30; established dates.)
 // COUNTERPART: libstdcxx:std/time/zoned_time/io.cc
+// REQUIRES: tzdb
 #include <chrono>
 #include <format>
 #include <sstream>

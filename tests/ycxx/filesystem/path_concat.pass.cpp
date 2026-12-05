@@ -4,6 +4,7 @@
 // replace_extension (remove the extension, add a dot if the replacement is non-empty and does
 // not start with one, then +=), clear, make_preferred (POSIX: no change), swap. The draft's
 // examples.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include "check.hpp"

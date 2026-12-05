@@ -17,6 +17,7 @@
 //     not kept and the state is not made ready at thread exit (no hang either way).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <condition_variable>
 #include <future>

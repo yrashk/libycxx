@@ -16,6 +16,7 @@
 //     ([time.format]/... operator<< suffixes: [time.duration.io]/1).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <condition_variable>
 #include <exception>

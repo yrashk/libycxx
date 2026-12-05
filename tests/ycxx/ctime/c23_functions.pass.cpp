@@ -12,6 +12,7 @@
 // UTC offset, so what %z writes for a gmtime result is the platform's choice (glibc: the tm's own
 // tm_gmtoff, +0000; Darwin: the local zone's offset), as the C standard leaves it ("the offset from
 // UTC ... or by no characters if no time zone is determinable", 7.29.3.5); in UTC both agree.
+// XFAIL: any-wasi wasi-libc lacks tzset (#175)
 #include <ctime>
 #include <stdlib.h> // setenv (POSIX)
 #include <time.h>   // tzset (POSIX)

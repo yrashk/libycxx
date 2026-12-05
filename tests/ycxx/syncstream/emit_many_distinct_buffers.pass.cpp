@@ -12,6 +12,7 @@
 // whole text transferred. A wait that has not completed after 20 seconds is reported as a
 // deadlock (the threads are then abandoned: the process exits).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <chrono>
 #include <cstdlib>

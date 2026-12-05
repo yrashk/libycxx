@@ -7,6 +7,7 @@
 // A writer takes exclusive ownership to change the state, so the waiters must release their
 // shared ownership while blocked (otherwise the writer would deadlock; watchdog guards).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <condition_variable>
 #include <mutex>

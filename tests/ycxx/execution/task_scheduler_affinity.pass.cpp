@@ -10,6 +10,7 @@
 //     [task.promise]/12.1: get_start_scheduler in the task is that scheduler.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <thread>
 #include <tuple>

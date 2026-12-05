@@ -5,6 +5,7 @@
 // the past returns at once. sleep_for with a user duration type (rep long long, period milli).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <thread>
 #include <chrono>
 #include "check.hpp"

@@ -8,6 +8,7 @@
 // exactly representable increments the sum is exact whatever the interleaving. The same for
 // atomic<float>/atomic<double>. [atomics.ref.int] fetch_max ([atomics.types.int]).
 // FLAGS: -latomic -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include <vector>

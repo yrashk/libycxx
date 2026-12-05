@@ -14,6 +14,7 @@
 // enter an outer declaration while the chain is being initialized wait and then see the value.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <stdexcept>
 #include <thread>

@@ -3,6 +3,7 @@
 // separator sorts before any filename character). [fs.path.nonmember]: operator== is
 // compare() == 0, operator<=> is compare() <=> 0 (strong_ordering); hash_value(p) is equal for
 // paths that compare equal; hash<path> is enabled.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <compare>
 #include <functional>

@@ -9,6 +9,7 @@
 // just above, just below), subnormals and values near the overflow threshold are parsed, and
 // shortest forms written, under FE_UPWARD, FE_DOWNWARD and FE_TOWARDZERO, and compared bit for
 // bit with the results under FE_TONEAREST (the oracle there: strtod/strtof).
+// REQUIRES: fenv-rounding
 #include <charconv>
 #include <cfenv>
 #include <cmath>

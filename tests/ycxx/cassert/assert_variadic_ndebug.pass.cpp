@@ -6,6 +6,7 @@
 // constant subexpression when E is a constant true (or NDEBUG); /2.3 a failing assertion writes
 // a diagnostic containing #__VA_ARGS__, the file name, the line and the function name to the
 // standard error stream and calls abort() (checked in a child process).
+// REQUIRES: posix-process
 #include <cassert>
 #include <type_traits>
 #include <utility>

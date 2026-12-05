@@ -6,6 +6,7 @@
 // The completion signatures have the exception_ptr error ([exec.bulk]/5, /7).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <atomic>
 #include <exception>

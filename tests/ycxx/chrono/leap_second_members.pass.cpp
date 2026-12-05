@@ -5,6 +5,7 @@
 // between two leap_seconds compare date() (strong_ordering); ==, <, >, <=, >= and <=> with a
 // sys_time<Duration> of any duration compare date() with it, all noexcept.
 // COUNTERPART: libcxx:time/time.zone/time.zone.leap/.*
+// REQUIRES: tzdb
 #include <chrono>
 #include <compare>
 #include <type_traits>

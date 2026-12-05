@@ -17,6 +17,7 @@
 //     move-only D holding state is one. retire's default argument D() is a default-constructed
 //     deleter; here every retire passes its own, so a call of a default-constructed or moved-from
 //     deleter is an error the deleters detect.
+// REQUIRES: threads
 #include <hazard_pointer>
 #include <atomic>
 #include <cstdint>

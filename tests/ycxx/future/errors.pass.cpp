@@ -3,6 +3,7 @@
 // error_code. [futures.future.error]: future_error derives from logic_error, code() returns
 // make_error_code(e), what() is an NTBS. [future.syn]: future_status enumerators; launch is a
 // bitmask type ([bitmask.types]) with distinct async and deferred.
+// REQUIRES: threads
 #include <future>
 #include <cstring>
 #include <stdexcept>

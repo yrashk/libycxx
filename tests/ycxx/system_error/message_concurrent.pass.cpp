@@ -8,6 +8,7 @@
 // for messages of its own set of values, interleaved with the others, and compares them with
 // the messages computed before the threads started. Meant to be run under TSan.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <cerrno>
 #include <cstddef>
 #include <latch>

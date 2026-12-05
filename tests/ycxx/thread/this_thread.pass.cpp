@@ -3,6 +3,7 @@
 // [thread.req.timing]/... : a negative or past timeout returns at once. hardware_concurrency()
 // is noexcept ("the number of hardware thread contexts ... or 0").
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <chrono>
 #include "check.hpp"

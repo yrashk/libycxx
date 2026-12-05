@@ -8,6 +8,7 @@
 //     fesetexceptflag, fetestexcept, fegetround, fesetround, fegetenv, feholdexcept, fesetenv,
 //     feupdateenv.
 // Only these .h headers are included.
+// REQUIRES: csetjmp, csignal
 #include <fenv.h>
 #include <locale.h>
 #include <setjmp.h>

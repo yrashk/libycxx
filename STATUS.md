@@ -402,6 +402,8 @@ nightly TSan job runs both compilers.
 | hardened (`-DYCXX_HARDENED=1`) | 2425 pass / 0 fail / 13 xfail | 2418 pass / 0 fail / 20 xfail |
 | noexcept (`-fno-exceptions`; tests `REQUIRES: exceptions` UNSUPPORTED) | 1941 pass / 0 fail / 7 xfail / 490 unsupported | 1941 pass / 0 fail / 7 xfail / 490 unsupported |
 | strict includes (`-DYCXX_NO_TRANSITIVE_INCLUDES`, DECISIONS §19; 2026-10-08, 2930 tests) | 2846 pass / 0 fail / 15 xfail / 69 unsupported | 2821 pass / 0 fail / 40 xfail / 69 unsupported |
+| `wasm32-wasip1` (`YCXX_PAL=wasi`, `-fno-exceptions`, Clang 23.1 + `wasmtime 48.0.11`; 3027 tests) | — | 2196 pass / 0 fail / 16 xfail / 815 unsupported |
+| `wasm32-wasip1` hardened `precondition/` (`-DYCXX_HARDENED=1`, 69 death tests) | — | 67 pass / 0 fail / 0 xfail / 2 unsupported |
 
 Hosted `-fno-exceptions` builds use the PAL and `new_handler` retry for the four nothrow
 allocation defaults. They return null when there is no handler and honor ordinary scalar and
@@ -435,7 +437,9 @@ links the smoke program with the installed archive.
 `-DYCXX_PAL=none` with `YCXX_HOSTED_LAYERS` builds the hosted library from the integrator's
 providers. The layers and their primitives (`include/ycxx/pal.h`) are `abort` (always), `memory`,
 `console`, `clock`, `threads`, `random`, `files`, `environment`, `debug` and `clib` (the C
-library). `YCXX_PAL=posix`, the default, is unchanged.
+library). `YCXX_PAL=wasi` selects the WASI Preview 1 PAL (`abort`, `memory`, `console`, `clock`,
+`random`, `environment`, `clib`, single-threaded; `src/pal/wasi/`). `YCXX_PAL=posix`, the default,
+is unchanged.
 
 Status of the examples in `examples/hosted-layers` (`tests/cmake/run.sh`, part 11):
 
@@ -570,6 +574,60 @@ Known gaps and platform differences on macOS:
   rely on libSystem running them before emutls frees the thread's storage (key destructor order).
 - Linking: CMake repeats the cyclic archive pair `libycxx.a`/`libycxx-abi.a`; Xcode 15's linker
   warns about duplicate libraries (harmless).
+
+## WebAssembly (WASI)
+Target: `wasm32-wasip1` hosted (`YCXX_PAL=wasi`, `-fno-exceptions`) and freestanding
+`wasm32-unknown-unknown` / `wasm64-unknown-unknown` (`tools/check_freestanding.sh`), built with
+Clang 23.1, `wasm-ld` (LLD 23.1), `wasi-sysroot` 34.0, and `libclang_rt.builtins.a`, and executed
+under `wasmtime 48.0.11` ([#175](https://github.com/yrashk/libycxx/issues/175)).
+
+How to run:
+- `tools/run-conformance ycxx wasm32-wasip1 [subdirs...]` (or `tools/test -c wasm32-wasip1 build ycxx`)
+  builds `build/wasm32-wasip1` via `cmake/ycxx-wasm-toolchain.cmake` and runs `tests/ycxx` under
+  `wasmtime` (`--dir=. --dir=.::/tmp --env TMPDIR=/tmp`).
+- `YCXX_HARDENED=1 tools/run-conformance ycxx wasm32-wasip1 precondition` runs the hardened
+  precondition death tests, verifying `wasmtime` exit status `134` with an anchored
+  ``wasm trap: wasm `unreachable` instruction executed`` block.
+
+Own-suite results (`wasm32-wasip1`, 3027 tests): 2196 pass / 0 fail / 16 xfail / 815 unsupported
+(default); hardened `precondition/` (69 death tests): 67 pass / 0 fail / 0 xfail / 2 unsupported.
+
+Ported:
+- C-library values core spells out, selected once in `config.hpp` (`_YCXX_TARGET_WASI`,
+  `cfg::wasi`): WASI preview 1 `errc` / `<cerrno>` numbers, `math_errhandling` (`MATH_ERREXCEPT`),
+  `FP_ILOGBNAN` (`INT_MIN`), `mbstate_t` (8 bytes, aligned to 4), 32-bit WebAssembly static-local
+  guard word (`cfg::guard_32bit`), and trapping integer division (`cfg::integer_division_traps`).
+- Per-layer WASI Preview 1 PAL (`src/pal/wasi/pal{,_memory,_console,_clock,_random,_env}.c`) with
+  hidden visibility, `ycxx_pal_single_threaded == 1`, single-threaded fallbacks for `threads` and
+  `debug`, and `<ycxx/generated/hosted_layers.hpp>` subset validation.
+- Consumer tooling (`cmake/ycxx-wasm-toolchain.cmake`, `cmake/ycxx-consumer.cmake`,
+  `cmake/ycxx-c++.in`): `bin/ycxx-c++` (strips `-latomic`, links `-lc-printscan-long-double` when
+  present in sysroot), `bin/ycxx-cc`, `pkg-config` files, `toolchain.cmake`, and
+  `CMAKE_CROSSCOMPILING_EMULATOR` detection so `cmake/ycxx-c-library.cmake` measures
+  `_PRINTF_NAN_LEN_MAX` (`4`) under `wasmtime`.
+- `binary128` `long double` runtime `<cmath>`: `wasi-libc`'s `*l` libm functions truncate
+  `binary128` to `double`, so `cfg::c_math_long_double` is `false` on WASI and `long double`
+  runtime `<cmath>` routes through libycxx's soft multiprecision implementations (with out-of-line
+  `-O2` runtime dispatch in `src/hosted/cmath.cpp`).
+- `<cuchar>` 8-byte `mbstate_t` support in `src/hosted/uchar.cpp` (compact 4-byte tail in bytes
+  4..7 for `mbrtoc8`/`c8rtomb`, leaving `wasi-libc`'s 4-byte `mbrtowc` state untouched).
+- `<cinttypes>` C23 `PRIb*`/`SCNb*` fallback for WASI (`uint_fast16_t` is `unsigned int`), and
+  `<cwchar>` `WEOF` redefined with type `wint_t` (matching C23 7.31.1).
+- ILP32 fixes: width-matched FNV-1a constants in `<locale>`, 32-bit regex quantifier cap, and
+  `-fno-exceptions` ABI runtime (`src/abi/exception_noeh.cpp`).
+
+Known gaps and platform differences on WASI Preview 1:
+- Single-threaded, `-fno-exceptions` only (`threads`, `filesystem`, `tzdb`, `debug`/`<stacktrace>`,
+  `posix-process`, `shared-libs`, `fenv-rounding`, and C++20 `MODULES:` are absent/unsupported;
+  gated via positive capability features in `tests/ycxx/lit.cfg.py`).
+- `wasi-sysroot` 34.0 C-library omissions and quirks: `<csetjmp>` and `<csignal>` require opt-in
+  emulation flags (`csetjmp`, `csignal` features); `newlocale`/`setlocale` stubs accept any
+  non-null locale name (`support/named_locale.hpp` reports non-C locales unsupported on WASI, and
+  `clocale/setlocale_localeconv` is `XFAIL: any-wasi`); `printf`/`scanf` lack C23 `%b`/`%wN`
+  (`cstdio/c23_conversions`), `<stdio.h>` omits `L_tmpnam` (`cstdio/stdio_h_global_names`) and
+  `tmpfile` (`print/print_every_kind`, `print/print_stdout`), `<time.h>` omits `tzset`
+  (`ctime/c23_functions`); `<math.h>` declares non-standard `pow10` (excluded on `__wasi__` in
+  `support/nasty_macros.hpp`).
 
 ## Real-world projects (runs of 2026-10-07)
 `tools/realworld` (stage `realworld` of `tools/test`; nightly in `full.yml`) builds 19 open-source

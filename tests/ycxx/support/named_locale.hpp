@@ -13,12 +13,18 @@
 #include <langinfo.h>
 #include <locale.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h> // _exit: <stdlib.h> would clash with check.hpp's abort()
 #if __has_include(<xlocale.h>)
 #  include <xlocale.h>
 #endif
 
 inline bool c_has_locale(const char* name) {
+#ifdef __wasi__
+  // wasi-libc stubs newlocale() to succeed for any non-null name, returning the C locale.
+  if (!name || (strcmp(name, "C") != 0 && strcmp(name, "POSIX") != 0 && name[0] != '\0'))
+    return false;
+#endif
   locale_t l = newlocale(LC_ALL_MASK, name, (locale_t)0);
   if (l == (locale_t)0)
     return false;

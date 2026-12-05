@@ -4,6 +4,7 @@
 // share() returns shared_future<R>(std::move(*this)) and leaves valid() == false.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include <vector>

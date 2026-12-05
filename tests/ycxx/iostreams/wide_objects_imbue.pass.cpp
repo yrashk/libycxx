@@ -11,6 +11,7 @@
 // Imbuing a locale with the standard codecvt facets (classic()) keeps the wide objects
 // synchronized with the C stream's wide functions ([iostream.objects.overview]/6, see
 // iostreams/wide_objects_c_orientation): stdout stays usable with fputws.
+// REQUIRES: posix-process
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>

@@ -5,6 +5,7 @@
 // stream objects from different threads, with those indices, keep their values (zero-
 // initialized on first use).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <algorithm>
 #include <atomic>
 #include <sstream>

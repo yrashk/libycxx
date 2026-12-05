@@ -3,6 +3,7 @@
 // state and stores a copy of a2 in the shared state." /28: reset() reconstructs with
 // packaged_task(allocator_arg, a, std::move(f)) "where ... a is the allocator stored in the
 // shared state".
+// REQUIRES: threads
 #include <future>
 #include <memory>
 #include <cstddef>

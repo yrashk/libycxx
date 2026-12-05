@@ -1,6 +1,7 @@
 // [thread.thread.destr]: ~thread(): "If joinable(), invokes terminate ([except.terminate]).
 // Otherwise, has no effects." The terminate handler exits with status 0.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <exception>
 #include <cstdlib>

@@ -10,6 +10,7 @@
 // on several threads protect the current node and check it has not been reclaimed while a
 // writer replaces and retires nodes.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <hazard_pointer>
 #include <atomic>
 #include <span>

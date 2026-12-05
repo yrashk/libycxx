@@ -6,6 +6,7 @@
 // loc.name().c_str())"; /2 returns the previous global locale; /3 nothing else changes
 // locale(). [locale.cons]: locale(const char*) names a locale the C library knows; std::locale
 // itself is not changed by setlocale.
+// XFAIL: any-wasi wasi-libc setlocale accepts unknown locale names (#175)
 #include <clocale>
 #include <climits>
 #include <cstring>

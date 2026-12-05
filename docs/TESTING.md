@@ -59,9 +59,17 @@ The stages can also be run directly:
 tests/cmake/run.sh                    # CMake package and toolchain file (YCXX_TEST_PROVISION=1:
                                       #   also download Clang through the toolchain file)
 tools/run-conformance ycxx clang      # libycxx's own spec-derived suite (tests/ycxx)
+tools/run-conformance ycxx wasm32-wasip1        # own suite cross-compiled for WASI and run under wasmtime
+tools/test -c wasm32-wasip1 build ycxx          # configure/build build/wasm32-wasip1 and run the own suite
 tools/run-conformance libcxx gcc <dirs>     # libc++'s tests (run only)
 tools/run-conformance libstdcxx gcc <dirs>  # libstdc++'s testsuite (run only)
 ```
+
+For `wasm32-wasip1`, `tools/run-conformance` and `tools/test` reuse an existing
+`build/wasm32-wasip1` CMake build or configure one via `cmake/ycxx-wasm-toolchain.cmake`
+(`YCXX_WASI_SYSROOT` / `WASI_SYSROOT`, `YCXX_WASI_BUILTINS` when host Clang does not ship Wasm
+compiler-rt builtins), and execute test binaries under `wasmtime` (`YCXX_WASMTIME` overrides the
+`wasmtime` executable on `PATH`) with `--dir=. --dir=.::/tmp --env TMPDIR=/tmp`.
 
 The libc++ and libstdc++ suites are run only, never copied into this repository.
 `tools/fetch-suites` downloads the pinned versions into `~/.local/share/ycxx/suites`

@@ -12,6 +12,7 @@
 #include <sstream>
 #include <streambuf>
 #include <string>
+// REQUIRES: posix-process, csignal
 #include <syncstream>
 #include <vector>
 #include <signal.h>

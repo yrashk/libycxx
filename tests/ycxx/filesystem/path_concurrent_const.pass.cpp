@@ -7,6 +7,8 @@
 // results are compared with those computed before the threads started. Meant to be run under
 // TSan.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: filesystem
 #include <cstddef>
 #include <filesystem>
 #include <format>

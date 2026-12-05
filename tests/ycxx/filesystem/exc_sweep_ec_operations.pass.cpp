@@ -36,6 +36,7 @@
 //     succeeds and returns the right result.
 // REQUIRES: exceptions
 // COUNTERPART: libcxx:input.output/filesystems/class.directory_entry/directory_entry.cons/path.pass.cpp
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

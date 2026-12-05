@@ -12,6 +12,8 @@
 // filtered out of the captured text, are exactly what that thread wrote, in order, and that
 // nothing was lost or duplicated.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cstdio>
 #include <functional>
 #include <iostream>

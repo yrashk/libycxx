@@ -9,6 +9,7 @@
 // Checked for the wide objects: their output arrives completely and in order, with explicit
 // flushes and at exit, with the standard facets and with an imbued codecvt; wcerr (unitbuf)
 // writes at each insertion.
+// REQUIRES: posix-process
 #include <cstdio>
 #include <iostream>
 #include <locale>

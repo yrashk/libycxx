@@ -19,6 +19,8 @@
 //   wcout is used by the atexit function only (no orientation conflict with cout: they share
 //     stdout, so the narrow and wide outputs are kept on different streams: wcerr for wide).
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>

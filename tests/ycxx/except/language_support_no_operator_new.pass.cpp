@@ -19,6 +19,7 @@
 // Large and over-aligned exception objects are included (no small fixed pool can hold them).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <cstddef>
 #include <cstdlib>
 #include <new>

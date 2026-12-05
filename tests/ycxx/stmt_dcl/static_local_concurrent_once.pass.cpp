@@ -4,6 +4,7 @@
 // execution shall wait for completion of the initialization." So the initializer runs once,
 // and every thread observes the fully initialized object.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <pthread.h>
 #include <sched.h>

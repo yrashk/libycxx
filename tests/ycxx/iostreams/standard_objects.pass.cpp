@@ -9,6 +9,7 @@
 // ([iostream.objects.overview]/6). Checked by redirecting the standard file descriptors to a
 // temporary file.
 // COUNTERPART: libstdcxx:27_io/objects/(char|wchar_t)/2523-1_xin.cc
+// REQUIRES: posix-process
 #include <iostream>
 #include <cstdio>
 #include <string>

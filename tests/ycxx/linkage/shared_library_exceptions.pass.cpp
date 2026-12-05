@@ -18,6 +18,7 @@
 // FLAGS: -fPIC
 // SHARED: ../support/linkage/shared_exceptions_lib.cpp
 // REQUIRES: exceptions
+// REQUIRES: shared-libs
 #include <any>
 #include <exception>
 #include <locale>

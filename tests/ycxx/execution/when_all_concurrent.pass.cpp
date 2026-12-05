@@ -5,6 +5,7 @@
 // stops and none fails, stopped; all values: the values, each in its child's position.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <atomic>
 #include <exception>

@@ -7,6 +7,7 @@
 // specification; /4-6: to_string and << for a stacktrace with another allocator.
 // [stacktrace.basic.hash]: hash is enabled for every allocator.
 // [stacktrace.basic.cons]: current(alloc) uses the allocator; get_allocator() returns it.
+// REQUIRES: stacktrace
 #include <stacktrace>
 #include <algorithm>
 #include <compare>

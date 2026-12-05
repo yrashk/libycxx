@@ -11,7 +11,7 @@ extern uint32_t wasi_clock_time_get(uint32_t id, uint64_t precision, uint32_t ti
 static bool fits_wasi32(uintptr_t addr, size_t len) {
   uint64_t a = (uint64_t)addr;
   uint64_t l = (uint64_t)len;
-  return a <= 0xffffffffull && l <= 0x100000000ull - a;
+  return a <= 0xffffffffull && l <= 0xffffffffull - a;
 }
 
 int ycxx_pal_clock_now(int clock, ycxx_pal_i64* sec, ycxx_pal_i64* nsec) {

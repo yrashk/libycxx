@@ -39,7 +39,7 @@ extern uint32_t wasi_fd_fdstat_get(uint32_t fd, uint32_t stat_out);
 static bool fits_wasi32(uintptr_t addr, size_t len) {
   uint64_t a = (uint64_t)addr;
   uint64_t l = (uint64_t)len;
-  return a <= 0xffffffffull && l <= 0x100000000ull - a;
+  return a <= 0xffffffffull && l <= 0xffffffffull - a;
 }
 
 int ycxx_pal_read(ycxx_pal_handle fd, void* data, ycxx_pal_size n, ycxx_pal_size* got) {
@@ -61,8 +61,8 @@ int ycxx_pal_read(ycxx_pal_handle fd, void* data, ycxx_pal_size n, ycxx_pal_size
   bool bounced = false;
   size_t chunk = 0;
   uint64_t addr = (uint64_t)(uintptr_t)data;
-  if (addr <= 0xffffffffull) {
-    uint64_t avail = 0x100000000ull - addr;
+  if (addr < 0xffffffffull) {
+    uint64_t avail = 0xffffffffull - addr;
     uint64_t c = (uint64_t)n;
     if (c > avail)
       c = avail;

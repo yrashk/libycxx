@@ -24,7 +24,7 @@
 # <prefix>/share/libycxx/meson-native.ini (each finds the prefix relative to itself, so the
 # installation can be moved; the compilers' own paths are absolute).
 #
-# The wrappers and pkg-config files are for YCXX_PAL=posix and YCXX_PAL=wasi (with the C library):
+# The wrappers and pkg-config files are for YCXX_PAL=posix and YCXX_PAL=wasi:
 # with YCXX_PAL=none the program's providers of the hosted layers are part of the link
 # (ycxx_add_hosted_layer). The build's static module archive record is also used by tools/ycxx-cxx.
 

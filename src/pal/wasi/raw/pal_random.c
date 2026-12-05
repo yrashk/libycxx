@@ -11,7 +11,7 @@ extern uint32_t wasi_random_get(uint32_t buf, uint32_t buf_len);
 static bool fits_wasi32(uintptr_t addr, size_t len) {
   uint64_t a = (uint64_t)addr;
   uint64_t l = (uint64_t)len;
-  return a <= 0xffffffffull && l <= 0x100000000ull - a;
+  return a <= 0xffffffffull && l <= 0xffffffffull - a;
 }
 
 static bool token_eq(const char* token, ycxx_pal_size len, const char* lit, ycxx_pal_size lit_len) {
@@ -32,8 +32,8 @@ int ycxx_pal_random(void* data, ycxx_pal_size n) {
 
   while (n > 0) {
     uint64_t addr = (uint64_t)(uintptr_t)dst;
-    if (addr <= 0xffffffffull) {
-      uint64_t avail = 0x100000000ull - addr;
+    if (addr < 0xffffffffull) {
+      uint64_t avail = 0xffffffffull - addr;
       uint64_t chunk = (uint64_t)n;
       if (chunk > avail)
         chunk = avail;

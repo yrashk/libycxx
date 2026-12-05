@@ -29,7 +29,7 @@ const char* const ycxx_pal_single_threaded = &ycxx_pal_always_single_threaded;
 static bool fits_wasi32(uintptr_t addr, size_t len) {
   uint64_t a = (uint64_t)addr;
   uint64_t l = (uint64_t)len;
-  return a <= 0xffffffffull && l <= 0x100000000ull - a;
+  return a <= 0xffffffffull && l <= 0xffffffffull - a;
 }
 
 static void write_all_stderr(const char* p, ycxx_pal_size n) {
@@ -75,8 +75,8 @@ int ycxx_pal_write(ycxx_pal_handle fd, const void* data, ycxx_pal_size n, ycxx_p
     return 21; // WASI EFAULT
 
   uint64_t addr = (uint64_t)(uintptr_t)data;
-  if (addr <= 0xffffffffull) {
-    uint64_t avail = 0x100000000ull - addr;
+  if (addr < 0xffffffffull) {
+    uint64_t avail = 0xffffffffull - addr;
     uint64_t chunk = (uint64_t)n;
     if (chunk > avail)
       chunk = avail;

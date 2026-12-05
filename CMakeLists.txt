@@ -555,9 +555,16 @@ endif()
 # on their namespaces and declarations, not with -fvisibility=hidden.
 
 # The allocation table stays in every program and is visible to the shared libraries it loads
-# (cmake/ycxx-link.cmake; DECISIONS §2).
+# (cmake/ycxx-link.cmake; DECISIONS §2). Skip forcing the table anchor when the 'memory' layer is
+# omitted so allocation-free programs do not pull default operator new (and its strong reference to
+# ycxx_pal_allocate) into the link.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ycxx-link.cmake)
-ycxx_link_options(_ycxx_table_link_options "${YCXX_NEW_SOURCES}")
+if("memory" IN_LIST _ycxx_layers)
+  ycxx_link_options(_ycxx_table_link_options "${YCXX_NEW_SOURCES}")
+else()
+  set(_ycxx_table_link_options "")
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ycxx-link-options "")
+endif()
 # Linux: Clang takes the C runtime startup files and libgcc (the unwinder libycxx's ABI runtime
 # uses) from a GCC installation, by default the newest one in the system's standard places, which
 # can be older than GCC 16. Clang consumers get --gcc-install-dir=<GCC 16's>, as with
@@ -790,7 +797,9 @@ function(_ycxx_consumer_target target linkage)
       target_link_options(${target} INTERFACE $<$<CXX_COMPILER_ID:Clang>:-fno-sanitize-link-c++-runtime>)
     endif()
   endif()
-  target_link_options(${target} INTERFACE ${_ycxx_table_link_options})
+  if(_ycxx_table_link_options)
+    target_link_options(${target} INTERFACE ${_ycxx_table_link_options})
+  endif()
   if(YCXX_GCC_INSTALL_DIR)
     # The build tree's targets (add_subdirectory, FetchContent); libycxxConfig.cmake adds the
     # same to the installed ones, where the directory can be overridden by the consumer.

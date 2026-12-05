@@ -69,20 +69,22 @@ for tool in "$cxx" "$cc"; do
 done
 pass=$((pass + 1))
 
-echo "==> C smoke (ycxx-cc + libycxx-wasi-crt.a)"
-"$cc" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/c_smoke.c" -o "$out/c_smoke.wasm"
+echo "==> C smoke (2-arg main and 0-arg main(void) with -Wl,--fatal-warnings)"
+"$cc" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/c_smoke.c" -o "$out/c_smoke.wasm"
 "$validate" --enable-memory64 "$out/c_smoke.wasm"
 "$wt" -W memory64=y --argv0 c64 "$out/c_smoke.wasm" ok
 "$wt" --argv0 c64 "$out/c_smoke.wasm" ok
+"$cc" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/c_void_main.c" -o "$out/c_void_main.wasm"
+run_both_wasmtime c_void_main "$out/c_void_main.wasm"
 pass=$((pass + 1))
 
 echo "==> Containers, aligned new/delete, and coalescing allocator reuse"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/containers_alloc.cpp" -o "$out/containers_alloc.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/containers_alloc.cpp" -o "$out/containers_alloc.wasm"
 run_both_wasmtime containers_alloc "$out/containers_alloc.wasm"
 pass=$((pass + 1))
 
 echo "==> std::print, std::println, std::format, stderr"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/print_format.cpp" -o "$out/print_format.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/print_format.cpp" -o "$out/print_format.wasm"
 run_both_wasmtime print_format "$out/print_format.wasm"
 cat >"$out/print_format.expected.out" <<'EOF'
 wasm64-print: ok deadbeef 3.25
@@ -97,17 +99,17 @@ cmp -s "$out/print_format.m64.err" "$out/print_format.expected.err" ||
 pass=$((pass + 1))
 
 echo "==> chrono clocks, random_device, system_error, text_encoding::environment"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/clock_random_env.cpp" -o "$out/clock_random_env.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/clock_random_env.cpp" -o "$out/clock_random_env.wasm"
 run_both_wasmtime clock_random_env "$out/clock_random_env.wasm"
 pass=$((pass + 1))
 
 echo "==> charconv (int/float/double/long double), int128 builtins, ranges, optional/variant/expected"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/core_charconv_ranges.cpp" -o "$out/core_charconv_ranges.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/core_charconv_ranges.cpp" -o "$out/core_charconv_ranges.wasm"
 run_both_wasmtime core_charconv_ranges "$out/core_charconv_ranges.wasm"
 pass=$((pass + 1))
 
 echo "==> RTTI, dynamic_cast, static-local, global ctors/dtors, atexit LIFO, argv"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/abi_rtti_lifecycle.cpp" -o "$out/abi_rtti_lifecycle.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/abi_rtti_lifecycle.cpp" -o "$out/abi_rtti_lifecycle.wasm"
 "$validate" --enable-memory64 "$out/abi_rtti_lifecycle.wasm"
 "$wt" -W memory64=y --argv0 prog64 "$out/abi_rtti_lifecycle.wasm" alpha beta gamma >"$out/abi.m64.out"
 "$wt" --argv0 prog64 "$out/abi_rtti_lifecycle.wasm" alpha beta gamma >"$out/abi.def.out"
@@ -129,7 +131,7 @@ cmp -s "$out/abi.def.out" "$out/abi.expected.out" ||
 pass=$((pass + 1))
 
 echo "==> ycxx_pal_abort death test (rc=134 + unreachable trap)"
-"$cxx" -O2 -Wall -Wextra -Werror "$repo/tests/wasm64/abort_trap.cpp" -o "$out/abort_trap.wasm"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/abort_trap.cpp" -o "$out/abort_trap.wasm"
 "$validate" --enable-memory64 "$out/abort_trap.wasm"
 for mode in m64 def; do
   set +e
@@ -143,7 +145,7 @@ for mode in m64 def; do
   [ "$rc" = 134 ] || fail "abort_trap ($mode): expected exit 134, got $rc"
   grep -q "wasm64-abort-check" "$out/abort.$mode.err" ||
     fail "abort_trap ($mode): missing abort message on stderr"
-  grep -q "unreachable" "$out/abort.$mode.err" ||
+  grep -Fq 'wasm trap: wasm `unreachable` instruction executed' "$out/abort.$mode.err" ||
     fail "abort_trap ($mode): missing unreachable trap diagnostic on stderr"
 done
 pass=$((pass + 1))

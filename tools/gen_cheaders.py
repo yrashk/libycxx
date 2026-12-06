@@ -168,6 +168,7 @@ OPTIONAL_CHEADER = {"cuchar": ("YCXX_C_HAS_UCHAR_H", "ycxx/hosted/c_wchar.hpp")}
 # without an external C sysroot): provides the console-backed subset without host <stdio.h>.
 WASI_RAW = {
     "cstdio": (
+        "YCXX_WASI_RAW && YCXX_LAYER_CONSOLE",
         "<ycxx/hosted/wasi_stdio.hpp>",
         [
             "#  ifndef EOF",
@@ -502,7 +503,7 @@ for name, (cheader, names, extra) in HEADERS.items():
     elif fs:
         lines += ["#if YCXX_HOSTED"] + inc + ["#else", f"#  include {fs}", "#endif", ""]
     elif raw:
-        lines += ["#if YCXX_HOSTED"] + inc + ["#elif YCXX_WASI_RAW", f"#  include {raw[0]}"] + raw[1] + [
+        lines += ["#if YCXX_HOSTED"] + inc + [f"#elif {raw[0]}", f"#  include {raw[1]}"] + raw[2] + [
             "#else",
             f'#  error "<{name}> needs the C library (the \'clib\' hosted layer): libycxx was configured without it (YCXX_HOSTED_LAYERS, DECISIONS §18)"',
             "#endif",
@@ -531,8 +532,8 @@ for name, (cheader, names, extra) in HEADERS.items():
             lines += ["", extra]
         lines.append("} // namespace std")
         if raw:
-            lines += ["#elif YCXX_WASI_RAW", "namespace std {"]
-            lines += [f"using ::{n};" for n in raw[2].split()]
+            lines += [f"#elif {raw[0]}", "namespace std {"]
+            lines += [f"using ::{n};" for n in raw[3].split()]
             lines += ["} // namespace std", "#endif"]
         elif fs:
             lines.append("#endif")

@@ -1,8 +1,10 @@
 // Verify raw-WASI <cstdio>, std::getenv, and soft <cmath> runtime support on wasm64-wasip1.
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 static bool near(double a, double b, double tol = 1e-9) {
   double d = a - b;
@@ -25,6 +27,33 @@ int main() {
     return 1;
   if (std::fflush(stdout) != 0)
     return 2;
+
+  // High-precision %f / %e streaming (>512 bytes) and formatting flags.
+  char big[1024]{};
+  int nf = std::snprintf(big, sizeof big, "%.600f", 1.5);
+  if (nf != 602 || std::strlen(big) != 602 || std::strncmp(big, "1.5000", 6) != 0 ||
+      big[601] != '0')
+    return 15;
+  int ne = std::snprintf(big, sizeof big, "%.600e", 1.5);
+  if (ne != 606 || std::strlen(big) != 606 || std::strncmp(big, "1.5000", 6) != 0 ||
+      std::strcmp(big + 602, "e+00") != 0)
+    return 16;
+  if (std::snprintf(buf, sizeof buf, "%+012.2e", 1.5) != 12 ||
+      std::strcmp(buf, "+0001.50e+00") != 0)
+    return 17;
+  if (std::snprintf(buf, sizeof buf, "%-8.2f|", 1.5) != 9 ||
+      std::strcmp(buf, "1.50    |") != 0)
+    return 18;
+  if (std::snprintf(buf, sizeof buf, "%.2g:%.1f:%.1f:%.1f:%.2Lf",
+                    1.5, -0.0, std::numeric_limits<double>::infinity(),
+                    std::numeric_limits<double>::quiet_NaN(), 2.25L) <= 0 ||
+      std::strcmp(buf, "1.5:-0.0:inf:nan:2.25") != 0)
+    return 19;
+  if (std::snprintf(big, sizeof big, "%.2f", DBL_MAX) <= 300)
+    return 20;
+  if (std::snprintf(buf, sizeof buf, "%.2e", DBL_TRUE_MIN) <= 0 ||
+      std::strncmp(buf, "4.94e-324", 9) != 0)
+    return 21;
 
   // 2. <cstdlib>: std::getenv (present, empty, prefix collision, embedded '=', missing)
   const char* v_key = std::getenv("TEST_KEY");
@@ -65,6 +94,41 @@ int main() {
     return 13;
   if (!near(std::fmod(7.5, y), 1.5))
     return 14;
+
+  // Runtime std::nexttoward(float|double, long double) without binary128 soft-float libcalls.
+  volatile double v1 = 1.0;
+  volatile double v0 = 0.0;
+  volatile double vn = -1.0;
+  volatile float vf1 = 1.0f;
+  volatile float vf0 = 0.0f;
+  if (std::nexttoward(static_cast<double>(v1), 2.0L) != 1.0 + DBL_EPSILON)
+    return 22;
+  if (std::nexttoward(static_cast<double>(v1), 1.0L) != 1.0)
+    return 23;
+  if (std::nexttoward(static_cast<double>(v1), 0.0L) != 1.0 - DBL_EPSILON * 0.5)
+    return 24;
+  if (std::nexttoward(static_cast<double>(vn), -2.0L) != -1.0 - DBL_EPSILON)
+    return 25;
+  if (std::nexttoward(static_cast<double>(v0), 1.0L) != DBL_TRUE_MIN)
+    return 26;
+  if (std::nexttoward(static_cast<double>(v0), -1.0L) != -DBL_TRUE_MIN)
+    return 27;
+  if (!std::signbit(std::nexttoward(static_cast<double>(v0), -0.0L)))
+    return 28;
+  if (std::nexttoward(static_cast<float>(vf1), 2.0L) != 1.0f + FLT_EPSILON)
+    return 29;
+  if (std::nexttoward(static_cast<float>(vf1), 1.0L) != 1.0f)
+    return 30;
+  if (std::nexttoward(static_cast<float>(vf1), 0.0L) != 1.0f - FLT_EPSILON * 0.5f)
+    return 31;
+  if (std::nexttoward(static_cast<float>(vf0), 1.0L) != FLT_TRUE_MIN)
+    return 32;
+  if (!std::isnan(std::nexttoward(static_cast<double>(v1),
+                                  std::numeric_limits<long double>::quiet_NaN())))
+    return 33;
+  volatile double vnan = std::numeric_limits<double>::quiet_NaN();
+  if (!std::isnan(std::nexttoward(static_cast<double>(vnan), 2.0L)))
+    return 34;
 
   return 0;
 }

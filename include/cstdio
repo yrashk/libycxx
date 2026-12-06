@@ -6,7 +6,7 @@
 #include <ycxx/core/cstddef.hpp>
 #if _YCXX_HOSTED
 #  include <stdio.h>
-#elif _YCXX_WASI_RAW
+#elif _YCXX_WASI_RAW && _YCXX_LAYER_CONSOLE
 #  include <ycxx/hosted/wasi_stdio.hpp>
 #  ifndef EOF
 #    define EOF (-1)
@@ -93,7 +93,7 @@ using ::feof;
 using ::ferror;
 using ::perror;
 }} // namespace std
-#elif _YCXX_WASI_RAW
+#elif _YCXX_WASI_RAW && _YCXX_LAYER_CONSOLE
 namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] std { inline namespace __y1 {
 using ::FILE;
 using ::fflush;

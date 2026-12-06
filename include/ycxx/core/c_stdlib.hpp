@@ -38,7 +38,7 @@ int at_quick_exit(void (*__func)()) noexcept __asm__("at_quick_exit");
 [[noreturn]] void __exit_now(int status) noexcept __asm__("_Exit");
 [[noreturn]] void quick_exit(int status) noexcept __asm__("quick_exit");
 #endif
-#if _YCXX_WASI_RAW
+#if _YCXX_WASI_RAW && _YCXX_LAYER_ENVIRONMENT
 char* getenv(const char* name) noexcept __asm__("getenv");
 #endif
 }} // namespace __ycxx::__detail::__c_rt
@@ -81,7 +81,7 @@ template <class = void>
 [[noreturn]] inline void quick_exit(int status) noexcept {
   ::__ycxx::__detail::__c_rt::quick_exit(status);
 }
-#if _YCXX_WASI_RAW
+#if _YCXX_WASI_RAW && _YCXX_LAYER_ENVIRONMENT
 template <class = void>
 inline char* getenv(const char* name) noexcept {
   return ::__ycxx::__detail::__c_rt::getenv(name);

@@ -418,9 +418,6 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
     }
   }
 
-  char buf[512];
-  size_t blen = 0;
-
   if (mode == 'e') {
     double m = ax;
     int exp10 = normalize_double(&m);
@@ -435,33 +432,50 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
       if (ax != 0.0)
         ++exp10;
     }
-    buf[blen++] = sig[0];
     int frac_len = prec;
     if (trim_zeros) {
-      while (frac_len > 0) {
-        char d = (frac_len < cap_sig) ? sig[frac_len] : '0';
-        if (d != '0')
-          break;
+      if (frac_len > cap_sig - 1)
+        frac_len = cap_sig - 1;
+      while (frac_len > 0 && sig[frac_len] == '0')
         --frac_len;
-      }
     }
-    if (frac_len > 0 || (flags & FLAG_ALT) != 0u)
-      buf[blen++] = '.';
-    for (int i = 0; i < frac_len && blen + 12u < sizeof buf; ++i)
-      buf[blen++] = (i + 1 < cap_sig) ? sig[i + 1] : '0';
-    buf[blen++] = upper ? 'E' : 'e';
-    buf[blen++] = exp10 < 0 ? '-' : '+';
+    char ebuf[8];
+    size_t elen = 0;
+    ebuf[elen++] = upper ? 'E' : 'e';
+    ebuf[elen++] = exp10 < 0 ? '-' : '+';
     unsigned ae = exp10 < 0 ? (unsigned)(-exp10) : (unsigned)exp10;
     if (ae >= 100u) {
-      buf[blen++] = (char)('0' + (ae / 100u));
+      ebuf[elen++] = (char)('0' + (ae / 100u));
       ae %= 100u;
-      buf[blen++] = (char)('0' + (ae / 10u));
-      buf[blen++] = (char)('0' + (ae % 10u));
+      ebuf[elen++] = (char)('0' + (ae / 10u));
+      ebuf[elen++] = (char)('0' + (ae % 10u));
     } else {
-      buf[blen++] = (char)('0' + (ae / 10u));
-      buf[blen++] = (char)('0' + (ae % 10u));
+      ebuf[elen++] = (char)('0' + (ae / 10u));
+      ebuf[elen++] = (char)('0' + (ae % 10u));
     }
-    fmt_padded_number(sk, flags, width, prefix, prefix_len, buf, blen, 0u);
+    bool dot = frac_len > 0 || (flags & FLAG_ALT) != 0u;
+    int sig_frac = (cap_sig > 1) ? (cap_sig - 1) : 0;
+    if (sig_frac > frac_len)
+      sig_frac = frac_len;
+    size_t trail_zeros = (size_t)(frac_len - sig_frac);
+    size_t total = prefix_len + 1u + (dot ? 1u : 0u) + (size_t)frac_len + elen;
+    size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
+    bool left = (flags & FLAG_LEFT) != 0u;
+    bool zero = (flags & FLAG_ZERO) != 0u && !left;
+    if (!left && !zero)
+      sink_repeat(sk, ' ', pad);
+    sink_puts(sk, prefix, prefix_len);
+    if (zero)
+      sink_repeat(sk, '0', pad);
+    sink_putc(sk, sig[0]);
+    if (dot)
+      sink_putc(sk, '.');
+    if (sig_frac > 0)
+      sink_puts(sk, sig + 1, (size_t)sig_frac);
+    sink_repeat(sk, '0', trail_zeros);
+    sink_puts(sk, ebuf, elen);
+    if (left)
+      sink_repeat(sk, ' ', pad);
     return;
   }
 
@@ -487,22 +501,36 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
       irev[ilen++] = (char)('0' + (ipart % 10u));
       ipart /= 10u;
     } while (ipart != 0u);
+    char ibuf[24];
     for (size_t i = 0; i < ilen; ++i)
-      buf[blen++] = irev[ilen - 1u - i];
+      ibuf[i] = irev[ilen - 1u - i];
     int frac_len = prec;
     if (trim_zeros) {
-      while (frac_len > 0) {
-        char d = (frac_len <= cap_f) ? fdigs[frac_len - 1] : '0';
-        if (d != '0')
-          break;
+      if (frac_len > cap_f)
+        frac_len = cap_f;
+      while (frac_len > 0 && fdigs[frac_len - 1] == '0')
         --frac_len;
-      }
     }
-    if (frac_len > 0 || (flags & FLAG_ALT) != 0u)
-      buf[blen++] = '.';
-    for (int i = 0; i < frac_len && blen + 1u < sizeof buf; ++i)
-      buf[blen++] = (i < cap_f) ? fdigs[i] : '0';
-    fmt_padded_number(sk, flags, width, prefix, prefix_len, buf, blen, 0u);
+    bool dot = frac_len > 0 || (flags & FLAG_ALT) != 0u;
+    int sig_frac = frac_len < cap_f ? frac_len : cap_f;
+    size_t trail_zeros = (size_t)(frac_len - sig_frac);
+    size_t total = prefix_len + ilen + (dot ? 1u : 0u) + (size_t)frac_len;
+    size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
+    bool left = (flags & FLAG_LEFT) != 0u;
+    bool zero = (flags & FLAG_ZERO) != 0u && !left;
+    if (!left && !zero)
+      sink_repeat(sk, ' ', pad);
+    sink_puts(sk, prefix, prefix_len);
+    if (zero)
+      sink_repeat(sk, '0', pad);
+    sink_puts(sk, ibuf, ilen);
+    if (dot)
+      sink_putc(sk, '.');
+    if (sig_frac > 0)
+      sink_puts(sk, fdigs, (size_t)sig_frac);
+    sink_repeat(sk, '0', trail_zeros);
+    if (left)
+      sink_repeat(sk, ' ', pad);
     return;
   }
 

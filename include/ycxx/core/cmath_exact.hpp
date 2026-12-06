@@ -255,9 +255,12 @@ constexpr _Tp __fp_nextdown(_Tp __x) noexcept {
 template <class _Tp>
 constexpr _Tp __fp_next_toward(_Tp __x, int __dir) noexcept {
   const _Tp r = __ycxx::__detail::__fpm::__fp_step(__x, __dir > 0);
-  if (__builtin_isinf(r) && !__builtin_isinf(__x))
+  const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x);
+  const __fp_value __vr = __ycxx::__detail::__fpm::__fp_decode(r);
+  if (__vr.kind == __fp_kind::__inf && __vx.kind != __fp_kind::__inf)
     __ycxx::__detail::__fpm::__fp_report(__fe_overflow | __fe_inexact);
-  else if (!__builtin_isnormal(r))
+  else if (__vr.kind == __fp_kind::zero ||
+           (__vr.kind == __fp_kind::__finite && __ycxx::__detail::__fpm::__wide_bitlen(__vr.__sig) < __fp_layout<_Tp>::p))
     __ycxx::__detail::__fpm::__fp_report(__fe_underflow | __fe_inexact);
   return r;
 }
@@ -267,16 +270,52 @@ constexpr _Tp __fp_nextafter(_Tp __x, _Tp y) noexcept {
   if (__x == y) return y;
   return __ycxx::__detail::__fpm::__fp_next_toward(__x, y > __x ? 1 : -1);
 }
+// Compare decoded values using pure integer/bit representation so binary128 long double never
+// emits soft-float comparison/conversion libcalls on targets without compiler-rt float128.
 template <class _Tp>
 constexpr _Tp __fp_nexttoward(_Tp __x, long double y) noexcept {
-  if (__ycxx::__detail::__fpm::__fp_isnan(__x)) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
-  if (__ycxx::__detail::__fpm::__fp_isnan(y)) {
-    if (__ycxx::__detail::__fpm::__fp_issignaling(y)) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
+  const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x);
+  const __fp_value __vy = __ycxx::__detail::__fpm::__fp_decode(y);
+  if (__vx.kind == __fp_kind::nan || __vy.kind == __fp_kind::nan) {
+    if (__vx.__signaling || __vy.__signaling) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
+    if (__vx.kind == __fp_kind::nan)
+      return __vx.__signaling ? __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(__vx.__neg) : __x;
     return __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>();
   }
-  const long double __lx = static_cast<long double>(__x); // exact: T is a standard type
-  if (__lx == y) return static_cast<_Tp>(y);
-  return __ycxx::__detail::__fpm::__fp_next_toward(__x, y > __lx ? 1 : -1);
+  if (__vx.kind == __fp_kind::zero && __vy.kind == __fp_kind::zero)
+    return __ycxx::__detail::__fpm::__fp_zero<_Tp>(__vy.__neg);
+  int __dir = 0;
+  if (__vx.kind == __fp_kind::zero) {
+    __dir = __vy.__neg ? -1 : 1;
+  } else if (__vy.kind == __fp_kind::zero) {
+    __dir = __vx.__neg ? 1 : -1;
+  } else if (__vx.__neg != __vy.__neg) {
+    __dir = __vy.__neg ? -1 : 1;
+  } else {
+    int __mag_cmp = 0;
+    if (__vx.kind == __fp_kind::__inf && __vy.kind == __fp_kind::__inf) {
+      __mag_cmp = 0;
+    } else if (__vy.kind == __fp_kind::__inf) {
+      __mag_cmp = 1;
+    } else if (__vx.kind == __fp_kind::__inf) {
+      __mag_cmp = -1;
+    } else {
+      const int __lx = __ycxx::__detail::__fpm::__wide_bitlen(__vx.__sig);
+      const int __ly = __ycxx::__detail::__fpm::__wide_bitlen(__vy.__sig);
+      const int __ex = __vx.exp + __lx - 1;
+      const int __ey = __vy.exp + __ly - 1;
+      if (__ey != __ex) {
+        __mag_cmp = __ey > __ex ? 1 : -1;
+      } else {
+        const __wide<2> __nx = __ycxx::__detail::__fpm::__wide_shl(__vx.__sig, 128 - __lx);
+        const __wide<2> __ny = __ycxx::__detail::__fpm::__wide_shl(__vy.__sig, 128 - __ly);
+        __mag_cmp = __ycxx::__detail::__fpm::__wide_cmp(__ny, __nx);
+      }
+    }
+    __dir = __vx.__neg ? -__mag_cmp : __mag_cmp;
+  }
+  if (__dir == 0) return __x;
+  return __ycxx::__detail::__fpm::__fp_next_toward(__x, __dir);
 }
 
 // ---- min / max -------------------------------------------------------------------------------

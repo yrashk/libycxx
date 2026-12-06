@@ -120,7 +120,7 @@ constexpr __mpf<_Np> __mp_abs(__mpf<_Np> __x) noexcept {
 
 template <class _Tp, int _Np>
 constexpr __fp_result<_Tp> __mp_round(const __mpf<_Np>& __x) noexcept {
-  if (__ycxx::__detail::__fpm::__mp_is_zero(__x)) return {_Tp(0), 0};
+  if (__ycxx::__detail::__fpm::__mp_is_zero(__x)) return {__ycxx::__detail::__fpm::__fp_zero<_Tp>(false), 0};
   return __ycxx::__detail::__fpm::__fp_round<_Tp>(__x.__neg, __x.m, __x.exp, true);
 }
 template <class _Tp, int _Np>

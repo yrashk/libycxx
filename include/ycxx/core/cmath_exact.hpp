@@ -18,7 +18,17 @@ namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __det
 // ---- NaN handling ----------------------------------------------------------------------------
 template <class _Tp>
 constexpr bool __fp_isnan(_Tp __x) noexcept {
-  return __builtin_isnan(__x);
+  if constexpr (__fp_layout<_Tp>::p > 64)
+    return __ycxx::__detail::__fpm::__fp_decode(__x).kind == __fp_kind::nan;
+  else
+    return __builtin_isnan(__x);
+}
+template <class _Tp>
+constexpr bool __fp_isinf(_Tp __x) noexcept {
+  if constexpr (__fp_layout<_Tp>::p > 64)
+    return __ycxx::__detail::__fpm::__fp_decode(__x).kind == __fp_kind::__inf;
+  else
+    return __builtin_isinf(__x);
 }
 template <class _Tp>
 constexpr bool __fp_signbit(_Tp __x) noexcept {
@@ -200,8 +210,13 @@ constexpr _Tp __fp_logb(_Tp __x) noexcept {
   case __fp_kind::zero:
     __ycxx::__detail::__fpm::__fp_report(__fe_divbyzero);
     return __ycxx::__detail::__fpm::__fp_infinity<_Tp>(true);
-  default:
-    return _Tp(__v.exp + __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) - 1);
+  default: {
+    const int __e = __v.exp + __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) - 1;
+    if constexpr (__fp_layout<_Tp>::p > 64)
+      return __ycxx::__detail::__fpm::__fp_round<_Tp>(__e < 0, __ycxx::__detail::__fpm::__wide_from<2>(static_cast<__y_u64>(__e < 0 ? -__e : __e)), 0).value;
+    else
+      return _Tp(__e);
+  }
   }
 }
 
@@ -264,14 +279,50 @@ constexpr _Tp __fp_next_toward(_Tp __x, int __dir) noexcept {
     __ycxx::__detail::__fpm::__fp_report(__fe_underflow | __fe_inexact);
   return r;
 }
+// Compares two non-NaN decoded values using pure integer/bit representation so binary128 long
+// double never emits soft-float comparison/conversion libcalls. Returns +1 if y > x, -1 if y < x,
+// 0 if y == x (+0 and -0 compare equal).
+constexpr int __fp_cmp_decoded(const __fp_value& __vx, const __fp_value& __vy) noexcept {
+  if (__vx.kind == __fp_kind::zero && __vy.kind == __fp_kind::zero) return 0;
+  if (__vx.kind == __fp_kind::zero) return __vy.__neg ? -1 : 1;
+  if (__vy.kind == __fp_kind::zero) return __vx.__neg ? 1 : -1;
+  if (__vx.__neg != __vy.__neg) return __vy.__neg ? -1 : 1;
+  int __mag_cmp = 0;
+  if (__vx.kind == __fp_kind::__inf && __vy.kind == __fp_kind::__inf) {
+    __mag_cmp = 0;
+  } else if (__vy.kind == __fp_kind::__inf) {
+    __mag_cmp = 1;
+  } else if (__vx.kind == __fp_kind::__inf) {
+    __mag_cmp = -1;
+  } else {
+    const int __lx = __ycxx::__detail::__fpm::__wide_bitlen(__vx.__sig);
+    const int __ly = __ycxx::__detail::__fpm::__wide_bitlen(__vy.__sig);
+    const int __ex = __vx.exp + __lx - 1;
+    const int __ey = __vy.exp + __ly - 1;
+    if (__ey != __ex) {
+      __mag_cmp = __ey > __ex ? 1 : -1;
+    } else {
+      const __wide<2> __nx = __ycxx::__detail::__fpm::__wide_shl(__vx.__sig, 128 - __lx);
+      const __wide<2> __ny = __ycxx::__detail::__fpm::__wide_shl(__vy.__sig, 128 - __ly);
+      __mag_cmp = __ycxx::__detail::__fpm::__wide_cmp(__ny, __nx);
+    }
+  }
+  return __vx.__neg ? -__mag_cmp : __mag_cmp;
+}
 template <class _Tp>
 constexpr _Tp __fp_nextafter(_Tp __x, _Tp y) noexcept {
-  if (__ycxx::__detail::__fpm::__fp_isnan(__x) || __ycxx::__detail::__fpm::__fp_isnan(y)) return __ycxx::__detail::__fpm::__fp_nan_operands(__x, y);
-  if (__x == y) return y;
-  return __ycxx::__detail::__fpm::__fp_next_toward(__x, y > __x ? 1 : -1);
+  const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x);
+  const __fp_value __vy = __ycxx::__detail::__fpm::__fp_decode(y);
+  if (__vx.kind == __fp_kind::nan || __vy.kind == __fp_kind::nan) {
+    if (__vx.__signaling || __vy.__signaling) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
+    if (__vx.kind == __fp_kind::nan)
+      return __vx.__signaling ? __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(__vx.__neg) : __x;
+    return __vy.__signaling ? __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(__vy.__neg) : y;
+  }
+  const int __dir = __ycxx::__detail::__fpm::__fp_cmp_decoded(__vx, __vy);
+  if (__dir == 0) return y;
+  return __ycxx::__detail::__fpm::__fp_next_toward(__x, __dir);
 }
-// Compare decoded values using pure integer/bit representation so binary128 long double never
-// emits soft-float comparison/conversion libcalls on targets without compiler-rt float128.
 template <class _Tp>
 constexpr _Tp __fp_nexttoward(_Tp __x, long double y) noexcept {
   const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x);
@@ -280,41 +331,12 @@ constexpr _Tp __fp_nexttoward(_Tp __x, long double y) noexcept {
     if (__vx.__signaling || __vy.__signaling) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
     if (__vx.kind == __fp_kind::nan)
       return __vx.__signaling ? __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(__vx.__neg) : __x;
+    if constexpr (__is_same(_Tp, long double))
+      return __vy.__signaling ? __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(__vy.__neg) : y;
     return __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>();
   }
-  if (__vx.kind == __fp_kind::zero && __vy.kind == __fp_kind::zero)
-    return __ycxx::__detail::__fpm::__fp_zero<_Tp>(__vy.__neg);
-  int __dir = 0;
-  if (__vx.kind == __fp_kind::zero) {
-    __dir = __vy.__neg ? -1 : 1;
-  } else if (__vy.kind == __fp_kind::zero) {
-    __dir = __vx.__neg ? 1 : -1;
-  } else if (__vx.__neg != __vy.__neg) {
-    __dir = __vy.__neg ? -1 : 1;
-  } else {
-    int __mag_cmp = 0;
-    if (__vx.kind == __fp_kind::__inf && __vy.kind == __fp_kind::__inf) {
-      __mag_cmp = 0;
-    } else if (__vy.kind == __fp_kind::__inf) {
-      __mag_cmp = 1;
-    } else if (__vx.kind == __fp_kind::__inf) {
-      __mag_cmp = -1;
-    } else {
-      const int __lx = __ycxx::__detail::__fpm::__wide_bitlen(__vx.__sig);
-      const int __ly = __ycxx::__detail::__fpm::__wide_bitlen(__vy.__sig);
-      const int __ex = __vx.exp + __lx - 1;
-      const int __ey = __vy.exp + __ly - 1;
-      if (__ey != __ex) {
-        __mag_cmp = __ey > __ex ? 1 : -1;
-      } else {
-        const __wide<2> __nx = __ycxx::__detail::__fpm::__wide_shl(__vx.__sig, 128 - __lx);
-        const __wide<2> __ny = __ycxx::__detail::__fpm::__wide_shl(__vy.__sig, 128 - __ly);
-        __mag_cmp = __ycxx::__detail::__fpm::__wide_cmp(__ny, __nx);
-      }
-    }
-    __dir = __vx.__neg ? -__mag_cmp : __mag_cmp;
-  }
-  if (__dir == 0) return __x;
+  const int __dir = __ycxx::__detail::__fpm::__fp_cmp_decoded(__vx, __vy);
+  if (__dir == 0) return __vx.kind == __fp_kind::zero ? __ycxx::__detail::__fpm::__fp_zero<_Tp>(__vy.__neg) : __x;
   return __ycxx::__detail::__fpm::__fp_next_toward(__x, __dir);
 }
 
@@ -330,11 +352,19 @@ constexpr _Tp __fp_minmax(_Tp __x, _Tp y, bool max, bool num) noexcept {
     if (num && !(__nx && __ny)) return __nx ? y : __x;
     return __ycxx::__detail::__fpm::__fp_quiet_nan<_Tp>(); // the payload is not preserved
   }
-  if (__x == y) { // equal values, or zeros of either sign
-    const bool __sx = __ycxx::__detail::__fpm::__fp_signbit(__x);
-    return (__sx == max) ? y : __x;
+  if constexpr (__fp_layout<_Tp>::p > 64) {
+    const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x);
+    const __fp_value __vy = __ycxx::__detail::__fpm::__fp_decode(y);
+    const int __cmp = __ycxx::__detail::__fpm::__fp_cmp_decoded(__vx, __vy);
+    if (__cmp == 0) return (__vx.__neg == max) ? y : __x;
+    return (__cmp > 0) == max ? y : __x;
+  } else {
+    if (__x == y) { // equal values, or zeros of either sign
+      const bool __sx = __ycxx::__detail::__fpm::__fp_signbit(__x);
+      return (__sx == max) ? y : __x;
+    }
+    return (__x < y) == max ? y : __x;
   }
-  return (__x < y) == max ? y : __x;
 }
 
 template <class _Tp>
@@ -422,7 +452,10 @@ constexpr _Tp __fp_fmod(_Tp __x, _Tp y) noexcept {
   const __fp_value __vx = __ycxx::__detail::__fpm::__fp_decode(__x), __vy = __ycxx::__detail::__fpm::__fp_decode(y);
   if (__vx.kind == __fp_kind::__inf || __vy.kind == __fp_kind::zero) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
   if (__vx.kind == __fp_kind::zero || __vy.kind == __fp_kind::__inf) return __x;
-  if (__ycxx::__detail::__fpm::__fp_abs(__x) < __ycxx::__detail::__fpm::__fp_abs(y)) return __x;
+  __fp_value __ax = __vx, __ay = __vy;
+  __ax.__neg = false;
+  __ay.__neg = false;
+  if (__ycxx::__detail::__fpm::__fp_cmp_decoded(__ax, __ay) > 0) return __x;
   const __fp_mod_result r = __ycxx::__detail::__fpm::__fp_mod<_Tp>(__vx, __vy);
   return __ycxx::__detail::__fpm::__fp_round<_Tp>(__vx.__neg, r.rem, r.exp).value; // exact
 }
@@ -594,7 +627,7 @@ constexpr _Tp __fp_hypot_finite(const _Tp (&in)[_Kp]) noexcept {
       __top_big = top;
     }
   }
-  if (big < 0) return _Tp(0);
+  if (big < 0) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
   // Terms more than p + 3 binades below the largest only make the result inexact.
   bool __sticky = false;
   int __lsb = __v[big].exp;
@@ -620,7 +653,7 @@ constexpr _Tp __fp_hypot_finite(const _Tp (&in)[_Kp]) noexcept {
 template <class _Tp>
 constexpr _Tp __fp_hypot(_Tp __x, _Tp y) noexcept {
   // F.10.4.3: hypot(+-inf, y) is +inf even for a NaN y.
-  if (__builtin_isinf(__x) || __builtin_isinf(y)) {
+  if (__ycxx::__detail::__fpm::__fp_isinf(__x) || __ycxx::__detail::__fpm::__fp_isinf(y)) {
     if (__ycxx::__detail::__fpm::__fp_issignaling(__x) || __ycxx::__detail::__fpm::__fp_issignaling(y)) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
     return __ycxx::__detail::__fpm::__fp_infinity<_Tp>(false);
   }
@@ -630,7 +663,7 @@ constexpr _Tp __fp_hypot(_Tp __x, _Tp y) noexcept {
 }
 template <class _Tp>
 constexpr _Tp __fp_hypot3(_Tp __x, _Tp y, _Tp __z) noexcept {
-  if (__builtin_isinf(__x) || __builtin_isinf(y) || __builtin_isinf(__z)) {
+  if (__ycxx::__detail::__fpm::__fp_isinf(__x) || __ycxx::__detail::__fpm::__fp_isinf(y) || __ycxx::__detail::__fpm::__fp_isinf(__z)) {
     if (__ycxx::__detail::__fpm::__fp_issignaling(__x) || __ycxx::__detail::__fpm::__fp_issignaling(y) || __ycxx::__detail::__fpm::__fp_issignaling(__z))
       __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
     return __ycxx::__detail::__fpm::__fp_infinity<_Tp>(false);
@@ -695,7 +728,7 @@ constexpr _Tp __fp_fma(_Tp __x, _Tp y, _Tp __z) noexcept {
     a = b;
     __neg = __vz.__neg;
   }
-  if (__ycxx::__detail::__fpm::__wide_is_zero(a)) return _Tp(0); // exact cancellation: +0
+  if (__ycxx::__detail::__fpm::__wide_is_zero(a)) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false); // exact cancellation: +0
   return __ycxx::__detail::__fpm::__fp_finish(__ycxx::__detail::__fpm::__fp_round<_Tp>(__neg, a, base));
 }
 

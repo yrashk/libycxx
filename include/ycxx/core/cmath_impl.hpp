@@ -47,9 +47,10 @@ inline constexpr bool __exact_carrier = __fp_same_values<_Tp, __carrier_t<_Tp>>;
 // uses the same soft implementations as constant evaluation.
 template <class _Tp>
 inline constexpr bool __libm_carrier =
-    (__fp_std_index<__carrier_t<_Tp>> >= 0 &&
-     (!__is_same(__carrier_t<_Tp>, long double) || __cfg::__c_math_long_double)) ||
-    __cfg::__c_math_float128;
+    __cfg::__hosted &&
+    ((__fp_std_index<__carrier_t<_Tp>> >= 0 &&
+      (!__is_same(__carrier_t<_Tp>, long double) || __cfg::__c_math_long_double)) ||
+     __cfg::__c_math_float128);
 
 // The rounding direction of the current floating-point environment (fegetround), for rint,
 // nearbyint and lrint of a type without libm_carrier. Defined in the hosted runtime
@@ -245,11 +246,12 @@ constexpr _Tp hypot(_Tp __x, _Tp y) noexcept {
 template <class _Tp>
 constexpr _Tp __hypot3(_Tp __x, _Tp y, _Tp __z) noexcept {
   if !consteval {
-    if constexpr (__fp_format<_Tp>.digits <= 24 && __fp_format<_Tp>.__max_exp <= 128) {
+    if constexpr (__cfg::__hosted && __fp_format<_Tp>.digits <= 24 && __fp_format<_Tp>.__max_exp <= 128) {
       const double a = __x, b = y, c = __z; // exact squares; a sum of three rounds once or twice
       return static_cast<_Tp>(__builtin_sqrt(a * a + b * b + c * c));
-    } else if constexpr (__cfg::__c_math_long_double && __fp_format<_Tp>.digits <= 53 && __fp_format<_Tp>.__max_exp <= 1024 &&
-                         __fp_format<long double>.digits > 53 && __fp_format<long double>.__max_exp >= 2048) {
+    } else if constexpr (__cfg::__hosted && __cfg::__c_math_long_double && __fp_format<_Tp>.digits <= 53 &&
+                         __fp_format<_Tp>.__max_exp <= 1024 && __fp_format<long double>.digits > 53 &&
+                         __fp_format<long double>.__max_exp >= 2048) {
       if (!__builtin_isinf(__x) && !__builtin_isinf(y) && !__builtin_isinf(__z)) {
         const long double a = __x, b = y, c = __z;
         return static_cast<_Tp>(__builtin_sqrtl(a * a + b * b + c * c));
@@ -385,7 +387,7 @@ constexpr _Tp nextafter(_Tp __x, _Tp y) noexcept {
 template <class _Tp>
 constexpr _Tp nexttoward(_Tp __x, long double y) noexcept {
   if !consteval {
-    if constexpr (__cfg::__c_math_long_double)
+    if constexpr (__cfg::__hosted && __cfg::__c_math_long_double)
       return __ycxx::__detail::__fpm::__bi::nexttoward<_Tp>(__x, y);
   }
   return __ycxx::__detail::__fpm::__fp_nexttoward(__x, y);
@@ -422,7 +424,13 @@ _Tp rint(_Tp __x) noexcept {
   if constexpr (__ycxx::__detail::__cm::__libm_carrier<_Tp>) {
     return static_cast<_Tp>(__ycxx::__detail::__fpm::__bi::rint<_Cp>(static_cast<_Cp>(__x)));
   } else {
-    const _Tp r = __ycxx::__detail::__fpm::__fp_rint(__x, __ycxx::__detail::__cm::__current_rounding());
+    const auto __rm = []() noexcept {
+      if constexpr (__cfg::__hosted)
+        return __ycxx::__detail::__cm::__current_rounding();
+      else
+        return __ycxx::__detail::__fpm::__fp_rint_mode::__half_even;
+    }();
+    const _Tp r = __ycxx::__detail::__fpm::__fp_rint(__x, __rm);
     if (r != __x && !__ycxx::__detail::__fpm::__fp_isnan(__x)) __ycxx::__detail::__fpm::__fp_raise(__ycxx::__detail::__fpm::__fe_inexact);
     return r;
   }
@@ -432,8 +440,15 @@ _Tp nearbyint(_Tp __x) noexcept {
   using _Cp = __carrier_t<_Tp>;
   if constexpr (__ycxx::__detail::__cm::__libm_carrier<_Tp>)
     return static_cast<_Tp>(__ycxx::__detail::__fpm::__bi::nearbyint<_Cp>(static_cast<_Cp>(__x)));
-  else
-    return __ycxx::__detail::__fpm::__fp_rint(__x, __ycxx::__detail::__cm::__current_rounding());
+  else {
+    const auto __rm = []() noexcept {
+      if constexpr (__cfg::__hosted)
+        return __ycxx::__detail::__cm::__current_rounding();
+      else
+        return __ycxx::__detail::__fpm::__fp_rint_mode::__half_even;
+    }();
+    return __ycxx::__detail::__fpm::__fp_rint(__x, __rm);
+  }
 }
 template <class _Ip, class _Tp>
 _Ip lrint(_Tp __x) noexcept {

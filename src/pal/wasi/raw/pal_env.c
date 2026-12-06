@@ -2,7 +2,114 @@
 // descriptions and UTF-8 environment encoding).
 #include <ycxx/pal.h>
 
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+
+__attribute__((__import_module__("wasi_snapshot_preview1"), __import_name__("environ_sizes_get")))
+extern uint32_t wasi_environ_sizes_get(uint32_t environ_count_out, uint32_t environ_buf_size_out);
+
+__attribute__((__import_module__("wasi_snapshot_preview1"), __import_name__("environ_get")))
+extern uint32_t wasi_environ_get(uint32_t environ_out, uint32_t environ_buf_out);
+
+__attribute__((__weak__, __visibility__("hidden")))
+extern void* ycxx_pal_allocate(ycxx_pal_size size, ycxx_pal_size align);
+
+static bool fits_wasi32(uintptr_t addr, size_t len) {
+  uint64_t a = (uint64_t)addr;
+  uint64_t l = (uint64_t)len;
+  return a <= 0xffffffffull && l <= 0xffffffffull - a;
+}
+
+static bool env_loaded = false;
+static size_t env_count = 0;
+static char** env_ptrs = NULL;
+
+static void load_wasi_env(void) {
+  static uint32_t wasi_count;
+  static uint32_t wasi_buf_size;
+  static uint32_t static_env32[128];
+  static char* static_envp[129];
+  static char static_envbuf[8192];
+
+  env_loaded = true;
+  env_count = 0;
+  env_ptrs = static_envp;
+  static_envp[0] = NULL;
+
+  if (!fits_wasi32((uintptr_t)&wasi_count, sizeof wasi_count) ||
+      !fits_wasi32((uintptr_t)&wasi_buf_size, sizeof wasi_buf_size))
+    return;
+
+  if (wasi_environ_sizes_get((uint32_t)(uintptr_t)&wasi_count,
+                             (uint32_t)(uintptr_t)&wasi_buf_size) != 0u)
+    return;
+
+  if (wasi_count == 0u || wasi_count > 0x7fffffffu)
+    return;
+
+  uint32_t* env32 = NULL;
+  char** envp = NULL;
+  char* envbuf = NULL;
+
+  if (wasi_count <= 128u && wasi_buf_size <= sizeof static_envbuf) {
+    env32 = static_env32;
+    envp = static_envp;
+    envbuf = static_envbuf;
+  } else {
+    size_t count = (size_t)wasi_count;
+    size_t buf_sz = wasi_buf_size == 0u ? 1u : (size_t)wasi_buf_size;
+    if (count > ((size_t)-1 / sizeof(char*)) - 1u ||
+        count > (size_t)-1 / sizeof(uint32_t))
+      return;
+    size_t envp_bytes = (count + 1u) * sizeof(char*);
+    size_t env32_bytes = count * sizeof(uint32_t);
+    if (ycxx_pal_allocate != NULL) {
+      env32 = (uint32_t*)ycxx_pal_allocate(env32_bytes, _Alignof(uint32_t));
+      envbuf = (char*)ycxx_pal_allocate(buf_sz, 1u);
+      envp = (char**)ycxx_pal_allocate(envp_bytes, _Alignof(char*));
+      if (env32 == NULL || envbuf == NULL || envp == NULL)
+        return;
+    } else {
+      if (envp_bytes > (size_t)-1 - env32_bytes)
+        return;
+      size_t meta_bytes = envp_bytes + env32_bytes;
+      if (meta_bytes > (size_t)-1 - buf_sz)
+        return;
+      size_t total = meta_bytes + buf_sz;
+      const size_t page = 65536u;
+      if (total > (size_t)-1 - (page - 1u))
+        return;
+      size_t pages = (total + (page - 1u)) / page;
+      size_t cur_pages = __builtin_wasm_memory_size(0);
+      if (pages >= 0x10000u || cur_pages >= 0x10000u - pages)
+        return;
+      size_t prev_pages = __builtin_wasm_memory_grow(0, pages);
+      if (prev_pages == (size_t)-1 || prev_pages >= 0x10000u - pages)
+        return;
+      uintptr_t base = (uintptr_t)prev_pages * (uintptr_t)page;
+      envp = (char**)base;
+      env32 = (uint32_t*)(base + envp_bytes);
+      envbuf = (char*)(base + meta_bytes);
+    }
+  }
+
+  size_t env32_bytes = (size_t)wasi_count * sizeof(uint32_t);
+  size_t envbuf_bytes = (size_t)wasi_buf_size;
+  if (!fits_wasi32((uintptr_t)env32, env32_bytes) ||
+      !fits_wasi32((uintptr_t)envbuf, envbuf_bytes))
+    return;
+
+  if (wasi_environ_get((uint32_t)(uintptr_t)env32, (uint32_t)(uintptr_t)envbuf) != 0u)
+    return;
+
+  for (uint32_t i = 0; i < wasi_count; ++i)
+    envp[i] = (char*)(uintptr_t)env32[i];
+  envp[wasi_count] = NULL;
+
+  env_ptrs = envp;
+  env_count = (size_t)wasi_count;
+}
 
 static void copy_trunc(char* dst, ycxx_pal_size cap, const char* src) {
   ycxx_pal_size i = 0;
@@ -128,4 +235,29 @@ int ycxx_pal_environment_encoding(char* buf, ycxx_pal_size n) {
     return 28; // WASI EINVAL
   copy_trunc(buf, n, "UTF-8");
   return 0;
+}
+
+__attribute__((__visibility__("default")))
+char* getenv(const char* name) {
+  if (name == NULL || name[0] == '\0')
+    return NULL;
+  size_t name_len = 0;
+  while (name[name_len] != '\0') {
+    if (name[name_len] == '=')
+      return NULL;
+    ++name_len;
+  }
+  if (!env_loaded)
+    load_wasi_env();
+  for (size_t i = 0; i < env_count; ++i) {
+    char* entry = env_ptrs[i];
+    if (entry == NULL)
+      continue;
+    size_t j = 0;
+    while (j < name_len && entry[j] != '\0' && entry[j] == name[j])
+      ++j;
+    if (j == name_len && entry[name_len] == '=')
+      return entry + name_len + 1u;
+  }
+  return NULL;
 }

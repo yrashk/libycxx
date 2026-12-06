@@ -100,11 +100,6 @@
 #else
 #  define _YCXX_HAS_EXCEPTIONS 0
 #endif
-#if __STDC_HOSTED__
-#  define _YCXX_HOSTED 1
-#else
-#  define _YCXX_HOSTED 0
-#endif
 // va_start with one argument (<cstdarg>): GCC has the C23 builtin in C++ as well, Clang 23 only
 // in C.
 #if __has_builtin(__builtin_c23_va_start)
@@ -132,17 +127,6 @@
 #  define _YCXX_HAS_RTTI 1
 #else
 #  define _YCXX_HAS_RTTI 0
-#endif
-// The exception classes the ABI runtime throws itself get out-of-line destructors (their key
-// function) only in hosted builds without RTTI: that is where a vtable with no type_info could
-// otherwise win the link against the runtime's (exception_base.hpp). The runtime's own
-// src/abi/exception_classes.cpp defines those destructors, built with RTTI and with
-// _YCXX_EXCEPTION_KEY_FUNCTIONS. Freestanding builds have no ABI runtime, so they keep the inline
-// constexpr destructors, which need none.
-#if (!_YCXX_HAS_RTTI && _YCXX_HOSTED) || defined(_YCXX_EXCEPTION_KEY_FUNCTIONS)
-#  define _YCXX_EXCEPTION_DTOR_OUT_OF_LINE 1
-#else
-#  define _YCXX_EXCEPTION_DTOR_OUT_OF_LINE 0
 #endif
 #if __has_builtin(__builtin_is_within_lifetime)
 #  define _YCXX_HAS_IS_WITHIN_LIFETIME 1
@@ -277,13 +261,25 @@
 #  include <ycxx/generated/c_library.hpp>
 #endif
 #ifndef _YCXX_C_HAS_STRFROM
-#  define _YCXX_C_HAS_STRFROM 1
+#  if _YCXX_TARGET_WASI
+#    define _YCXX_C_HAS_STRFROM 0
+#  else
+#    define _YCXX_C_HAS_STRFROM 1
+#  endif
 #endif
 #ifndef _YCXX_C_HAS_MBRTOC8
-#  define _YCXX_C_HAS_MBRTOC8 1
+#  if _YCXX_TARGET_WASI
+#    define _YCXX_C_HAS_MBRTOC8 0
+#  else
+#    define _YCXX_C_HAS_MBRTOC8 1
+#  endif
 #endif
 #ifndef _YCXX_C_HAS_TIMESPEC_GETRES
-#  define _YCXX_C_HAS_TIMESPEC_GETRES 1
+#  if _YCXX_TARGET_WASI
+#    define _YCXX_C_HAS_TIMESPEC_GETRES 0
+#  else
+#    define _YCXX_C_HAS_TIMESPEC_GETRES 1
+#  endif
 #endif
 // _YCXX_C_HAS_ERA_NUM_ENTRIES (used by src/hosted/locale_named.cpp only): <langinfo.h> has glibc's
 // _NL_TIME_ERA_NUM_ENTRIES; without the file, POSIX's ERA string is assumed.
@@ -297,12 +293,59 @@
 #if __has_include(<ycxx/generated/hosted_layers.hpp>)
 #  include <ycxx/generated/hosted_layers.hpp>
 // The C library layer decides how libycxx was compiled: hosted with it, freestanding without
-// (__ycxx::__headers adds -ffreestanding then). A program must be compiled the same way.
-#  if _YCXX_LAYER_CLIB && !_YCXX_HOSTED
+// (__ycxx::__headers adds -ffreestanding then). Raw WASI (wasm64-wasip1) has no external C
+// sysroot and accepts both hosted (__STDC_HOSTED__ == 1) and freestanding compilation modes.
+#  if _YCXX_LAYER_CLIB && !__STDC_HOSTED__
 #    error "libycxx was configured with the 'clib' hosted layer (the C library), but this translation unit is compiled freestanding"
-#  elif !_YCXX_LAYER_CLIB && _YCXX_HOSTED
+#  elif !_YCXX_LAYER_CLIB && __STDC_HOSTED__ && !_YCXX_TARGET_WASI
 #    error "libycxx was configured without the 'clib' hosted layer: compile freestanding (-ffreestanding -nostdinc, as ycxx::headers does)"
 #  endif
+#endif
+// When compiling hosted on wasm64-wasip1 without a configured hosted_layers.hpp on the include
+// path, default to the raw wasi_snapshot_preview1 layer set (matching cmake/ycxx-hosted-layers.cmake).
+#if !defined(_YCXX_LAYER_CLIB) && _YCXX_TARGET_WASI && defined(__wasm64__) && __STDC_HOSTED__
+#  define _YCXX_LAYER_ABORT 1
+#  define _YCXX_LAYER_MEMORY 1
+#  define _YCXX_LAYER_CONSOLE 1
+#  define _YCXX_LAYER_CLOCK 1
+#  define _YCXX_LAYER_THREADS 0
+#  define _YCXX_LAYER_RANDOM 1
+#  define _YCXX_LAYER_FILES 0
+#  define _YCXX_LAYER_ENVIRONMENT 1
+#  define _YCXX_LAYER_DEBUG 0
+#  define _YCXX_LAYER_CLIB 0
+#  define _YCXX_LAYER_FILESYSTEM 0
+#  define _YCXX_LAYER_TZDB 0
+#endif
+// _YCXX_HOSTED means the full external C library ('clib') is available to the headers.
+#if defined(_YCXX_LAYER_CLIB)
+#  if __STDC_HOSTED__ && _YCXX_LAYER_CLIB
+#    define _YCXX_HOSTED 1
+#  else
+#    define _YCXX_HOSTED 0
+#  endif
+#elif __STDC_HOSTED__
+#  define _YCXX_HOSTED 1
+#else
+#  define _YCXX_HOSTED 0
+#endif
+// Raw WASI preview 1 hosted mode without an external C library (wasm64-wasip1): enables
+// libycxx's minimal raw-WASI <cstdio> and std::getenv support in libycxx.a.
+#if _YCXX_TARGET_WASI && defined(_YCXX_LAYER_CLIB) && !_YCXX_LAYER_CLIB
+#  define _YCXX_WASI_RAW 1
+#else
+#  define _YCXX_WASI_RAW 0
+#endif
+// The exception classes the ABI runtime throws itself get out-of-line destructors (their key
+// function) only in hosted or raw-WASI builds without RTTI: that is where a vtable with no
+// type_info could otherwise win the link against the runtime's (exception_base.hpp). The runtime's
+// own src/abi/exception_classes.cpp defines those destructors, built with RTTI and with
+// _YCXX_EXCEPTION_KEY_FUNCTIONS. Freestanding builds have no ABI runtime, so they keep the inline
+// constexpr destructors, which need none.
+#if (!_YCXX_HAS_RTTI && (_YCXX_HOSTED || _YCXX_WASI_RAW)) || defined(_YCXX_EXCEPTION_KEY_FUNCTIONS)
+#  define _YCXX_EXCEPTION_DTOR_OUT_OF_LINE 1
+#else
+#  define _YCXX_EXCEPTION_DTOR_OUT_OF_LINE 0
 #endif
 #ifndef _YCXX_LAYER_ABORT
 #  define _YCXX_LAYER_ABORT _YCXX_HOSTED
@@ -343,7 +386,7 @@
 // <cuchar>: whether the C library has <uchar.h> (libycxx's own <uchar.h> is skipped: the search
 // continues after libycxx's include directory, which holds this file's directory). Where it is
 // missing, <cuchar> declares libycxx's own functions (src/hosted/uchar.cpp).
-#if __has_include_next(<uchar.h>)
+#if _YCXX_HOSTED && __has_include_next(<uchar.h>)
 #  define _YCXX_C_HAS_UCHAR_H 1
 #else
 #  define _YCXX_C_HAS_UCHAR_H 0

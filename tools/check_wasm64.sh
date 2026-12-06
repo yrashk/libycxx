@@ -166,4 +166,40 @@ grep -q "clib" "$out/absent_iostream.err" ||
   fail "absent_iostream.fail.cpp did not mention missing 'clib' layer: $(cat "$out/absent_iostream.err")"
 pass=$((pass + 1))
 
+cat >"$out/stdio_getenv_cmath.expected.out" <<'EOF'
+fmt:ok:-42:-9000000000000:64:2a:3.25:Z
+fputs:line
+puts:line
+EOF
+printf 'err:stdio:7\n' >"$out/stdio_getenv_cmath.expected.err"
+
+echo "==> Raw-WASI <cstdio>, std::getenv, and soft <cmath> (ycxx-c++)"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/stdio_getenv_cmath.cpp" -o "$out/stdio_getenv_cmath.wasm"
+run_both_wasmtime stdio_getenv_cmath "$out/stdio_getenv_cmath.wasm" \
+  --env TEST_KEY=hello=world --env EMPTY= --env FOO=1 --env FOOBAR=2
+cmp -s "$out/stdio_getenv_cmath.m64.out" "$out/stdio_getenv_cmath.expected.out" ||
+  fail "stdio_getenv_cmath: unexpected stdout: $(cat "$out/stdio_getenv_cmath.m64.out")"
+cmp -s "$out/stdio_getenv_cmath.m64.err" "$out/stdio_getenv_cmath.expected.err" ||
+  fail "stdio_getenv_cmath: unexpected stderr: $(cat "$out/stdio_getenv_cmath.m64.err")"
+pass=$((pass + 1))
+
+echo "==> Hosted wasm64-wasip1 without -ffreestanding or generated/include"
+clang_bin=clang++-23
+if ! command -v "$clang_bin" >/dev/null 2>&1; then
+  clang_bin=clang++
+fi
+"$clang_bin" --target=wasm64-wasip1 -std=c++26 -O2 -Wall -Wextra -Werror \
+  -nostdinc++ -fno-exceptions -isystem "$repo/include" \
+  "$repo/tests/wasm64/stdio_getenv_cmath.cpp" \
+  "$build_dir/libycxx.a" "$build_dir/libycxx-abi.a" "$build_dir/libycxx-wasi-crt.a" \
+  -nostdlib -Wl,--entry=_start -Wl,-u,__ycxx_allocation_table_anchor -Wl,--fatal-warnings \
+  -o "$out/stdio_getenv_cmath_hosted.wasm"
+run_both_wasmtime stdio_getenv_cmath_hosted "$out/stdio_getenv_cmath_hosted.wasm" \
+  --env TEST_KEY=hello=world --env EMPTY= --env FOO=1 --env FOOBAR=2
+cmp -s "$out/stdio_getenv_cmath_hosted.m64.out" "$out/stdio_getenv_cmath.expected.out" ||
+  fail "stdio_getenv_cmath_hosted: unexpected stdout: $(cat "$out/stdio_getenv_cmath_hosted.m64.out")"
+cmp -s "$out/stdio_getenv_cmath_hosted.m64.err" "$out/stdio_getenv_cmath.expected.err" ||
+  fail "stdio_getenv_cmath_hosted: unexpected stderr: $(cat "$out/stdio_getenv_cmath_hosted.m64.err")"
+pass=$((pass + 1))
+
 echo "wasm64-wasip1 suite: $pass/$pass checks passed (wasm-validate --enable-memory64 + wasmtime -W memory64=y + default wasmtime)"

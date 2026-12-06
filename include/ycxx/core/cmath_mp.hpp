@@ -633,6 +633,13 @@ constexpr bool __fp_is_odd_int(const __fp_value& __v) noexcept {
   if (__v.kind != __fp_kind::__finite || __v.exp > 0) return false;
   return __ycxx::__detail::__fpm::__fp_is_int<_Tp>(__v) && __ycxx::__detail::__fpm::__wide_bit(__v.__sig, -__v.exp);
 }
+// Compares |v| with 1 for a finite nonzero v: -1 (< 1), 0 (== 1), +1 (> 1).
+constexpr int __fp_cmp_mag_one(const __fp_value& __v) noexcept {
+  const int __len = __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig);
+  const int __ilog = __v.exp + __len - 1;
+  if (__ilog != 0) return __ilog < 0 ? -1 : 1;
+  return __ycxx::__detail::__fpm::__wide_ctz(__v.__sig) == __len - 1 ? 0 : 1;
+}
 
 // Overflow / underflow screens for results e^w: w > (emax + 1) ln 2 overflows; w below
 // (qmin - 2) ln 2 rounds to zero.
@@ -679,9 +686,9 @@ constexpr _Tp __fp_exp(_Tp __x) noexcept {
   case __fp_kind::nan:
     return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
   case __fp_kind::__inf:
-    return __v.__neg ? _Tp(0) : __x;
+    return __v.__neg ? __ycxx::__detail::__fpm::__fp_zero<_Tp>(false) : __x;
   case __fp_kind::zero:
-    return _Tp(1);
+    return __ycxx::__detail::__fpm::__fp_one<_Tp>(false);
   default:
     if (__v.exp + __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) > 20) return __v.__neg ? __ycxx::__detail::__fpm::__fp_underflow<_Tp>(false) : __ycxx::__detail::__fpm::__fp_overflow<_Tp>(false);
     return __ycxx::__detail::__fpm::__mp_exp_to<_Tp>(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v));
@@ -695,13 +702,13 @@ constexpr _Tp __fp_exp2(_Tp __x) noexcept {
   case __fp_kind::nan:
     return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
   case __fp_kind::__inf:
-    return __v.__neg ? _Tp(0) : __x;
+    return __v.__neg ? __ycxx::__detail::__fpm::__fp_zero<_Tp>(false) : __x;
   case __fp_kind::zero:
-    return _Tp(1);
+    return __ycxx::__detail::__fpm::__fp_one<_Tp>(false);
   default:
     if (__v.exp + __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) > 20) return __v.__neg ? __ycxx::__detail::__fpm::__fp_underflow<_Tp>(false) : __ycxx::__detail::__fpm::__fp_overflow<_Tp>(false);
     if (__ycxx::__detail::__fpm::__fp_is_int<_Tp>(__v)) // exact
-      return __ycxx::__detail::__fpm::__fp_scale(_Tp(1), static_cast<long>(__ycxx::__detail::__fpm::__mp_round_int(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v))));
+      return __ycxx::__detail::__fpm::__fp_scale(__ycxx::__detail::__fpm::__fp_one<_Tp>(false), static_cast<long>(__ycxx::__detail::__fpm::__mp_round_int(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v))));
     return __ycxx::__detail::__fpm::__mp_exp_to<_Tp>(
         __ycxx::__detail::__fpm::__mp_mul(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v), __ycxx::__detail::__fpm::__mp_const<_Np>(__math_constant::ln2)));
   }
@@ -714,7 +721,7 @@ constexpr _Tp __fp_expm1(_Tp __x) noexcept {
   case __fp_kind::nan:
     return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
   case __fp_kind::__inf:
-    return __v.__neg ? _Tp(-1) : __x;
+    return __v.__neg ? __ycxx::__detail::__fpm::__fp_one<_Tp>(true) : __x;
   case __fp_kind::zero:
     return __x;
   default:
@@ -737,9 +744,12 @@ constexpr _Tp __fp_log_base(_Tp __x, int base) noexcept {
   if (__v.kind == __fp_kind::zero) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(true);
   if (__v.__neg) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
   if (__v.kind == __fp_kind::__inf) return __x;
-  if (__x == _Tp(1)) return _Tp(0);
-  if (base == 2 && __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) == __ycxx::__detail::__fpm::__wide_ctz(__v.__sig) + 1) // a power of 2
-    return _Tp(__v.exp + __ycxx::__detail::__fpm::__wide_ctz(__v.__sig));
+  if (__ycxx::__detail::__fpm::__fp_cmp_mag_one(__v) == 0) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
+  if (base == 2 && __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) == __ycxx::__detail::__fpm::__wide_ctz(__v.__sig) + 1) { // a power of 2
+    const int __e = __v.exp + __ycxx::__detail::__fpm::__wide_ctz(__v.__sig);
+    return __ycxx::__detail::__fpm::__fp_finish(
+        __ycxx::__detail::__fpm::__fp_round<_Tp>(__e < 0, __ycxx::__detail::__fpm::__wide_from<2>(static_cast<__y_u64>(__e < 0 ? -__e : __e)), 0));
+  }
   __mpf<_Np> r = __ycxx::__detail::__fpm::__mp_log(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v));
   if (base == 2) r = __ycxx::__detail::__fpm::__mp_mul(r, __ycxx::__detail::__fpm::__mp_const<_Np>(__math_constant::log2e));
   if (base == 10) r = __ycxx::__detail::__fpm::__mp_mul(r, __ycxx::__detail::__fpm::__mp_const<_Np>(__math_constant::log10e));
@@ -751,9 +761,12 @@ constexpr _Tp __fp_log1p(_Tp __x) noexcept {
   const __fp_value __v = __ycxx::__detail::__fpm::__fp_decode(__x);
   if (__v.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
   if (__v.kind == __fp_kind::zero) return __x;
-  if (__x == _Tp(-1)) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(true);
-  if (__x < _Tp(-1)) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-  if (__v.kind == __fp_kind::__inf) return __x;
+  if (__v.kind == __fp_kind::__inf) return __v.__neg ? __ycxx::__detail::__fpm::__fp_invalid<_Tp>() : __x;
+  if (__v.__neg) {
+    const int __c = __ycxx::__detail::__fpm::__fp_cmp_mag_one(__v);
+    if (__c == 0) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(true);
+    if (__c > 0) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
+  }
   return __ycxx::__detail::__fpm::__mp_to<_Tp>(__ycxx::__detail::__fpm::__mp_log1p(__ycxx::__detail::__fpm::__mp_from_value<_Np>(__v)));
 }
 
@@ -764,11 +777,11 @@ constexpr _Tp __fp_pow(_Tp __x, _Tp y) noexcept {
   // F.10.4.5
   if (__vy.kind == __fp_kind::zero) {
     if (__vx.__signaling) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
-    return _Tp(1);
+    return __ycxx::__detail::__fpm::__fp_one<_Tp>(false);
   }
-  if (__x == _Tp(1)) {
+  if (__vx.kind == __fp_kind::__finite && !__vx.__neg && __ycxx::__detail::__fpm::__fp_cmp_mag_one(__vx) == 0) {
     if (__vy.__signaling) __ycxx::__detail::__fpm::__fp_report(__fe_invalid);
-    return _Tp(1);
+    return __ycxx::__detail::__fpm::__fp_one<_Tp>(false);
   }
   if (__vx.kind == __fp_kind::nan || __vy.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operands(__x, y);
   const bool __y_odd = __ycxx::__detail::__fpm::__fp_is_odd_int<_Tp>(__vy), __y_int = __ycxx::__detail::__fpm::__fp_is_int<_Tp>(__vy) || __vy.kind == __fp_kind::__inf;
@@ -780,13 +793,17 @@ constexpr _Tp __fp_pow(_Tp __x, _Tp y) noexcept {
     return __ycxx::__detail::__fpm::__fp_zero<_Tp>(__y_odd && __vx.__neg);
   }
   if (__vy.kind == __fp_kind::__inf) {
-    if (__x == _Tp(-1)) return _Tp(1);
-    const bool big = __ycxx::__detail::__fpm::__fp_abs(__x) > _Tp(1);
-    return big != __vy.__neg ? __ycxx::__detail::__fpm::__fp_infinity<_Tp>(false) : _Tp(0);
+    if (__vx.kind == __fp_kind::__finite) {
+      const int __c = __ycxx::__detail::__fpm::__fp_cmp_mag_one(__vx);
+      if (__c == 0) return __ycxx::__detail::__fpm::__fp_one<_Tp>(false);
+      const bool big = __c > 0;
+      return big != __vy.__neg ? __ycxx::__detail::__fpm::__fp_infinity<_Tp>(false) : __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
+    }
+    return !__vy.__neg ? __ycxx::__detail::__fpm::__fp_infinity<_Tp>(false) : __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
   }
   if (__vx.kind == __fp_kind::__inf) {
     if (__vx.__neg) return __vy.__neg ? __ycxx::__detail::__fpm::__fp_zero<_Tp>(__y_odd) : __ycxx::__detail::__fpm::__fp_infinity<_Tp>(__y_odd);
-    return __vy.__neg ? _Tp(0) : __x;
+    return __vy.__neg ? __ycxx::__detail::__fpm::__fp_zero<_Tp>(false) : __x;
   }
   if (__vx.__neg && !__y_int) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
   const bool __neg = __vx.__neg && __y_odd;
@@ -798,7 +815,7 @@ constexpr _Tp __fp_pow(_Tp __x, _Tp y) noexcept {
     const long long __e2 = static_cast<long long>(__vx.exp + __tz);
     if (__ycxx::__detail::__fpm::__wide_bitlen(__odd) == 1) { // a power of two
       const long long e = __e2 * n;
-      return __ycxx::__detail::__fpm::__fp_scale(__neg ? _Tp(-1) : _Tp(1), e > (1L << 20) ? (1L << 20) : e < -(1L << 20) ? -(1L << 20) : static_cast<long>(e));
+      return __ycxx::__detail::__fpm::__fp_scale(__ycxx::__detail::__fpm::__fp_one<_Tp>(__neg), e > (1L << 20) ? (1L << 20) : e < -(1L << 20) ? -(1L << 20) : static_cast<long>(e));
     }
     if (n > 0 && static_cast<long long>(__ycxx::__detail::__fpm::__wide_bitlen(__odd)) * n <= 128) {
       __wide<4> p = __ycxx::__detail::__fpm::__wide_resize<4>(__odd);
@@ -821,7 +838,7 @@ constexpr _Tp __fp_trig(_Tp __x, int __which) noexcept {
   const __fp_value __v = __ycxx::__detail::__fpm::__fp_decode(__x);
   if (__v.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
   if (__v.kind == __fp_kind::__inf) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-  if (__v.kind == __fp_kind::zero) return __which == 1 ? _Tp(1) : __x;
+  if (__v.kind == __fp_kind::zero) return __which == 1 ? __ycxx::__detail::__fpm::__fp_one<_Tp>(false) : __x;
   return __ycxx::__detail::__fpm::__mp_to<_Tp>(__ycxx::__detail::__fpm::__mp_trig<_Np>(__v, __which));
 }
 
@@ -871,8 +888,8 @@ constexpr _Tp __fp_asin_acos(_Tp __x, bool acos) noexcept {
   constexpr int _Np = __mp_limbs<_Tp>;
   const __fp_value __v = __ycxx::__detail::__fpm::__fp_decode(__x);
   if (__v.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
-  if (__v.kind == __fp_kind::__inf || __ycxx::__detail::__fpm::__fp_abs(__x) > _Tp(1)) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-  if (acos && __x == _Tp(1)) return _Tp(0);
+  if (__v.kind == __fp_kind::__inf || (__v.kind == __fp_kind::__finite && __ycxx::__detail::__fpm::__fp_cmp_mag_one(__v) > 0)) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
+  if (acos && __v.kind == __fp_kind::__finite && !__v.__neg && __ycxx::__detail::__fpm::__fp_cmp_mag_one(__v) == 0) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
   if (!acos && __v.kind == __fp_kind::zero) return __x;
   const __mpf<_Np> __one = __ycxx::__detail::__fpm::__mp_one<_Np>();
   const __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
@@ -893,8 +910,8 @@ constexpr _Tp __fp_hyperbolic(_Tp __x, int __which) noexcept {
   constexpr int _Np = __mp_limbs<_Tp>;
   const __fp_value __v = __ycxx::__detail::__fpm::__fp_decode(__x);
   if (__v.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
-  if (__v.kind == __fp_kind::zero) return __which == 1 ? _Tp(1) : __x;
-  if (__v.kind == __fp_kind::__inf) return __which == 1 ? __ycxx::__detail::__fpm::__fp_abs(__x) : __which == 0 ? __x : (__v.__neg ? _Tp(-1) : _Tp(1));
+  if (__v.kind == __fp_kind::zero) return __which == 1 ? __ycxx::__detail::__fpm::__fp_one<_Tp>(false) : __x;
+  if (__v.kind == __fp_kind::__inf) return __which == 1 ? __ycxx::__detail::__fpm::__fp_abs(__x) : __which == 0 ? __x : __ycxx::__detail::__fpm::__fp_one<_Tp>(__v.__neg);
   __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
   a.__neg = false;
   const __mpf<_Np> __one = __ycxx::__detail::__fpm::__mp_one<_Np>();
@@ -940,18 +957,21 @@ constexpr _Tp __fp_inverse_hyperbolic(_Tp __x, int __which) noexcept {
     return __ycxx::__detail::__fpm::__mp_to<_Tp>(r);
   }
   if (__which == 1) {
-    if (__x < _Tp(1)) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-    if (__x == _Tp(1)) return _Tp(0);
+    if (__v.kind == __fp_kind::zero || __v.__neg) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
     if (__v.kind == __fp_kind::__inf) return __x;
+    const int __c = __ycxx::__detail::__fpm::__fp_cmp_mag_one(__v);
+    if (__c < 0) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
+    if (__c == 0) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
     const __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
     const __mpf<_Np> t = __ycxx::__detail::__fpm::__mp_sub(a, __one); // exact
     return __ycxx::__detail::__fpm::__mp_to<_Tp>(__ycxx::__detail::__fpm::__mp_log1p(
         __ycxx::__detail::__fpm::__mp_add(t, __ycxx::__detail::__fpm::__mp_sqrt(__ycxx::__detail::__fpm::__mp_mul(t, __ycxx::__detail::__fpm::__mp_add(a, __one))))));
   }
   if (__v.kind == __fp_kind::zero) return __x;
-  const _Tp __ax = __ycxx::__detail::__fpm::__fp_abs(__x);
-  if (__ax > _Tp(1)) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-  if (__ax == _Tp(1)) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(__v.__neg);
+  if (__v.kind == __fp_kind::__inf) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
+  const int __c = __ycxx::__detail::__fpm::__fp_cmp_mag_one(__v);
+  if (__c > 0) return __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
+  if (__c == 0) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(__v.__neg);
   __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
   a.__neg = false;
   // atanh = log1p(2a / (1 - a)) / 2
@@ -966,8 +986,8 @@ constexpr _Tp __fp_erf(_Tp __x, bool __complement) noexcept {
   constexpr int _Np = __mp_limbs<_Tp>;
   const __fp_value __v = __ycxx::__detail::__fpm::__fp_decode(__x);
   if (__v.kind == __fp_kind::nan) return __ycxx::__detail::__fpm::__fp_nan_operand(__x);
-  if (__v.kind == __fp_kind::__inf) return __complement ? (__v.__neg ? _Tp(2) : _Tp(0)) : (__v.__neg ? _Tp(-1) : _Tp(1));
-  if (__v.kind == __fp_kind::zero) return __complement ? _Tp(1) : __x;
+  if (__v.kind == __fp_kind::__inf) return __complement ? (__v.__neg ? __ycxx::__detail::__fpm::__fp_two<_Tp>(false) : __ycxx::__detail::__fpm::__fp_zero<_Tp>(false)) : __ycxx::__detail::__fpm::__fp_one<_Tp>(__v.__neg);
+  if (__v.kind == __fp_kind::zero) return __complement ? __ycxx::__detail::__fpm::__fp_one<_Tp>(false) : __x;
   __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
   a.__neg = false;
   const __mpf<_Np> __one = __ycxx::__detail::__fpm::__mp_one<_Np>();
@@ -1017,7 +1037,10 @@ constexpr _Tp __fp_gamma(_Tp __x, bool log) noexcept {
   if (__v.kind == __fp_kind::zero) return __ycxx::__detail::__fpm::__fp_pole<_Tp>(!log && __v.__neg);
   const bool __is_int = __ycxx::__detail::__fpm::__fp_is_int<_Tp>(__v);
   if (__v.__neg && __is_int) return log ? __ycxx::__detail::__fpm::__fp_pole<_Tp>(false) : __ycxx::__detail::__fpm::__fp_invalid<_Tp>();
-  if (log && (__x == _Tp(1) || __x == _Tp(2))) return _Tp(0);
+  if (log && !__v.__neg && __ycxx::__detail::__fpm::__wide_bitlen(__v.__sig) == __ycxx::__detail::__fpm::__wide_ctz(__v.__sig) + 1) {
+    const int __e = __v.exp + __ycxx::__detail::__fpm::__wide_ctz(__v.__sig);
+    if (__e == 0 || __e == 1) return __ycxx::__detail::__fpm::__fp_zero<_Tp>(false);
+  }
   const __mpf<_Np> a = __ycxx::__detail::__fpm::__mp_from_value<_Np>(__v);
   if (__ycxx::__detail::__fpm::__mp_ilog(a) >= 30) { // huge |x|
     if (!__v.__neg) return log ? __ycxx::__detail::__fpm::__mp_to<_Tp>(__ycxx::__detail::__fpm::__mp_lgamma_pos(a)) : __ycxx::__detail::__fpm::__fp_overflow<_Tp>(false);

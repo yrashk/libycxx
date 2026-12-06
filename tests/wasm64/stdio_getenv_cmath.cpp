@@ -32,6 +32,18 @@ static constexpr bool ld_is_qnan(long double v) noexcept {
   LdBits b = ld_bits(v);
   return ((b.hi >> 48) & 0x7fffu) == 0x7fffu && (b.hi & 0x0000800000000000ull) != 0;
 }
+static constexpr bool ld_within_ulps(long double a, long double b, std::uint64_t max_ulp = 1) noexcept {
+  LdBits ba = ld_bits(a);
+  LdBits bb = ld_bits(b);
+  if ((ba.hi >> 63) != (bb.hi >> 63)) return false;
+  if (ba.hi == bb.hi) {
+    const std::uint64_t d = ba.lo >= bb.lo ? ba.lo - bb.lo : bb.lo - ba.lo;
+    return d <= max_ulp;
+  }
+  if (ba.hi == bb.hi + 1 && bb.lo >= ~max_ulp + 1 && ba.lo <= max_ulp - (~bb.lo + 1)) return true;
+  if (bb.hi == ba.hi + 1 && ba.lo >= ~max_ulp + 1 && bb.lo <= max_ulp - (~ba.lo + 1)) return true;
+  return false;
+}
 static long double ld_vol(long double v) noexcept {
   volatile long double t = v;
   return t;
@@ -150,13 +162,51 @@ static constexpr bool check_ld_constexpr() noexcept {
   if (!ld_is_qnan(std::nextdown(qnan))) return false;
 
   // Companion exact binary128 math checks
+  constexpr long double pos_half = ld_from_bits(0ull, 0x3ffe000000000000ull);
+  constexpr long double pos_three = ld_from_bits(0ull, 0x4000800000000000ull);
+  constexpr long double pos_eight = ld_from_bits(0ull, 0x4002000000000000ull);
   if (!eq(std::logb(pos_one), pos_zero)) return false;
   if (!eq(std::logb(pos_two), pos_one)) return false;
+  if (!eq(std::logb(pos_half), neg_one)) return false;
   if (!eq(std::fmax(neg_zero, pos_zero), pos_zero)) return false;
+  if (!eq(std::fmax(qnan, pos_one), pos_one)) return false;
+  if (!eq(std::fmax(pos_one, qnan), pos_one)) return false;
   if (!eq(std::fmin(neg_zero, pos_zero), neg_zero)) return false;
   if (!eq(std::fmod(pos_one, pos_two), pos_one)) return false;
   if (!eq(std::hypot(pos_zero, pos_zero), pos_zero)) return false;
+  if (!eq(std::hypot(pos_inf, qnan), pos_inf)) return false;
+  if (!eq(std::hypot(neg_inf, qnan), pos_inf)) return false;
   if (!eq(std::fma(pos_one, pos_one, neg_one), pos_zero)) return false;
+
+  // Binary128 transcendentals (zero soft-float libcalls)
+  if (!eq(std::sin(pos_zero), pos_zero)) return false;
+  if (!eq(std::sin(neg_zero), neg_zero)) return false;
+  if (!eq(std::cos(pos_zero), pos_one)) return false;
+  if (!eq(std::cos(neg_zero), pos_one)) return false;
+  if (!eq(std::exp(pos_zero), pos_one)) return false;
+  if (!eq(std::exp(neg_inf), pos_zero)) return false;
+  if (!eq(std::exp2(pos_zero), pos_one)) return false;
+  if (!eq(std::exp2(pos_three), pos_eight)) return false;
+  if (!eq(std::expm1(pos_zero), pos_zero)) return false;
+  if (!eq(std::expm1(neg_inf), neg_one)) return false;
+  if (!eq(std::log(pos_one), pos_zero)) return false;
+  if (!eq(std::log2(pos_eight), pos_three)) return false;
+  if (!eq(std::log2(pos_half), neg_one)) return false;
+  if (!eq(std::pow(pos_two, pos_three), pos_eight)) return false;
+  if (!eq(std::sinh(pos_zero), pos_zero)) return false;
+  if (!eq(std::cosh(pos_zero), pos_one)) return false;
+  if (!eq(std::tanh(pos_zero), pos_zero)) return false;
+  if (!eq(std::tanh(pos_inf), pos_one)) return false;
+  if (!eq(std::tanh(neg_inf), neg_one)) return false;
+  if (!eq(std::erf(pos_zero), pos_zero)) return false;
+  if (!eq(std::erf(pos_inf), pos_one)) return false;
+  if (!eq(std::erf(neg_inf), neg_one)) return false;
+  if (!eq(std::erfc(neg_inf), pos_two)) return false;
+  if (!eq(std::erfc(pos_inf), pos_zero)) return false;
+  if (!ld_within_ulps(std::sin(pos_one), ld_from_bits(0xe0418dd3d2138a1eull, 0x3ffeaed548f090ceull))) return false;
+  if (!ld_within_ulps(std::cos(pos_one), ld_from_bits(0xb923848cdb2ed0e3ull, 0x3ffe14a280fb5068ull))) return false;
+  if (!ld_within_ulps(std::exp(pos_one), ld_from_bits(0x95355fb8ac404e7aull, 0x40005bf0a8b14576ull))) return false;
+  if (!ld_within_ulps(std::log(pos_two), ld_from_bits(0xf35793c7673007e6ull, 0x3ffe62e42fefa39eull))) return false;
 
   return true;
 }
@@ -286,13 +336,58 @@ static int check_ld_runtime() noexcept {
   if (!ld_is_qnan(std::nextdown(ld_vol(qnan)))) return 97;
 
   // 8. Companion exact binary128 math checks at runtime (zero soft-float libcalls)
+  const long double pos_half = ld_from_bits(0ull, 0x3ffe000000000000ull);
+  const long double pos_three = ld_from_bits(0ull, 0x4000800000000000ull);
+  const long double pos_eight = ld_from_bits(0ull, 0x4002000000000000ull);
   if (!eq(std::logb(ld_vol(pos_one)), pos_zero)) return 98;
   if (!eq(std::logb(ld_vol(pos_two)), pos_one)) return 99;
+  if (!eq(std::logb(ld_vol(pos_half)), neg_one)) return 105;
   if (!eq(std::fmax(ld_vol(neg_zero), ld_vol(pos_zero)), pos_zero)) return 100;
+  if (!eq(std::fmax(ld_vol(qnan), ld_vol(pos_one)), pos_one)) return 106;
+  if (!eq(std::fmax(ld_vol(pos_one), ld_vol(qnan)), pos_one)) return 107;
   if (!eq(std::fmin(ld_vol(neg_zero), ld_vol(pos_zero)), neg_zero)) return 101;
   if (!eq(std::fmod(ld_vol(pos_one), ld_vol(pos_two)), pos_one)) return 102;
   if (!eq(std::hypot(ld_vol(pos_zero), ld_vol(pos_zero)), pos_zero)) return 103;
+  if (!eq(std::hypot(ld_vol(pos_inf), ld_vol(qnan)), pos_inf)) return 108;
+  if (!eq(std::hypot(ld_vol(neg_inf), ld_vol(qnan)), pos_inf)) return 109;
+  if (!eq(std::hypot(ld_vol(pos_inf), ld_vol(snan)), pos_inf)) return 110;
+  if (!eq(std::hypot(ld_vol(neg_inf), ld_vol(snan)), pos_inf)) return 111;
   if (!eq(std::fma(ld_vol(pos_one), ld_vol(pos_one), ld_vol(neg_one)), pos_zero)) return 104;
+
+  // 9. Binary128 transcendentals at runtime (zero soft-float libcalls under both Clang and ycxx)
+  if (!eq(std::sin(ld_vol(pos_zero)), pos_zero)) return 112;
+  if (!eq(std::sin(ld_vol(neg_zero)), neg_zero)) return 113;
+  if (!eq(std::cos(ld_vol(pos_zero)), pos_one)) return 114;
+  if (!eq(std::cos(ld_vol(neg_zero)), pos_one)) return 115;
+  if (!eq(std::exp(ld_vol(pos_zero)), pos_one)) return 116;
+  if (!eq(std::exp(ld_vol(neg_inf)), pos_zero)) return 117;
+  if (!eq(std::exp2(ld_vol(pos_zero)), pos_one)) return 118;
+  if (!eq(std::exp2(ld_vol(pos_three)), pos_eight)) return 119;
+  if (!eq(std::expm1(ld_vol(pos_zero)), pos_zero)) return 120;
+  if (!eq(std::expm1(ld_vol(neg_inf)), neg_one)) return 121;
+  if (!eq(std::log(ld_vol(pos_one)), pos_zero)) return 122;
+  if (!eq(std::log2(ld_vol(pos_eight)), pos_three)) return 123;
+  if (!eq(std::log2(ld_vol(pos_half)), neg_one)) return 124;
+  if (!eq(std::pow(ld_vol(pos_two), ld_vol(pos_three)), pos_eight)) return 125;
+  if (!eq(std::sinh(ld_vol(pos_zero)), pos_zero)) return 126;
+  if (!eq(std::cosh(ld_vol(pos_zero)), pos_one)) return 127;
+  if (!eq(std::tanh(ld_vol(pos_zero)), pos_zero)) return 128;
+  if (!eq(std::tanh(ld_vol(pos_inf)), pos_one)) return 129;
+  if (!eq(std::tanh(ld_vol(neg_inf)), neg_one)) return 130;
+  if (!eq(std::erf(ld_vol(pos_zero)), pos_zero)) return 131;
+  if (!eq(std::erf(ld_vol(pos_inf)), pos_one)) return 132;
+  if (!eq(std::erf(ld_vol(neg_inf)), neg_one)) return 133;
+  if (!eq(std::erfc(ld_vol(neg_inf)), pos_two)) return 134;
+  if (!eq(std::erfc(ld_vol(pos_inf)), pos_zero)) return 135;
+  if (!ld_within_ulps(std::sin(ld_vol(pos_one)), ld_from_bits(0xe0418dd3d2138a1eull, 0x3ffeaed548f090ceull))) return 136;
+  if (!ld_within_ulps(std::cos(ld_vol(pos_one)), ld_from_bits(0xb923848cdb2ed0e3ull, 0x3ffe14a280fb5068ull))) return 137;
+  if (!ld_within_ulps(std::exp(ld_vol(pos_one)), ld_from_bits(0x95355fb8ac404e7aull, 0x40005bf0a8b14576ull))) return 138;
+  if (!ld_within_ulps(std::expm1(ld_vol(pos_half)), ld_from_bits(0x792e5bfdf56dbe68ull, 0x3ffe4c2531c3c0d3ull))) return 139;
+  if (!ld_within_ulps(std::log(ld_vol(pos_two)), ld_from_bits(0xf35793c7673007e6ull, 0x3ffe62e42fefa39eull))) return 140;
+  if (!ld_within_ulps(std::sinh(ld_vol(pos_half)), ld_from_bits(0x6ca357895761ae66ull, 0x3ffe0acd00fe63b9ull))) return 141;
+  if (!ld_within_ulps(std::cosh(ld_vol(pos_half)), ld_from_bits(0x0645823a4f060801ull, 0x3fff20ac1862ae8dull))) return 142;
+  if (!ld_within_ulps(std::tanh(ld_vol(pos_half)), ld_from_bits(0x365128ee21c65b09ull, 0x3ffdd9353d7568afull))) return 143;
+  if (!ld_within_ulps(std::erf(ld_vol(pos_half)), ld_from_bits(0x22bd013e346344f5ull, 0x3ffe0a7ef5c18eddull))) return 144;
 
   return 0;
 }

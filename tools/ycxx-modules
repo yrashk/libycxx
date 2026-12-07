@@ -1,15 +1,15 @@
 #!/bin/sh
-# Build libycxx's standard library modules std and std.compat ([std.modules]) for one compiler.
+# Build std, std.compat ([std.modules]) and the extension modules for one compiler.
 #   ycxx-modules gcc|clang [--shared] [-o DIR] [compiler flags...]
 # DIR (default build/<compiler>/modules; with --shared or $YCXX_LINKAGE=shared, shared mode's
 # build/<compiler>-shared/modules: a module is built for one mode, DECISIONS §20.4) receives
-#   clang: std.pcm, std.compat.pcm      the built module interfaces (BMIs)
-#   gcc:   std.gcm, std.compat.gcm      the compiled module interfaces (CMIs), and module.map, the
+#   clang: *.pcm                       the built module interfaces (BMIs)
+#   gcc:   *.gcm                       the compiled module interfaces (CMIs), and module.map, the
 #                                       -fmodule-mapper file naming them
 #   libycxx-modules.a                   the modules' object files (their initializers)
 #   flags                               the compile flags that use them (one line; with
 #                                       -freflection when the modules were built with it)
-# The modules come from modules/std.cppm and modules/std.compat.cppm (tools/gen_std_module.py).
+# The interface units are in modules/.
 # Pass the flags of the code that will import them (-O2, -fno-exceptions, -DYCXX_HARDENED=1,
 # -fsanitize=...): a BMI is only valid with the options it was built with (Clang rejects a
 # mismatch, GCC does not always notice one). Then compile and link with
@@ -34,23 +34,37 @@ mkdir -p "$dir" || exit 1
 dir=$(cd "$dir" && pwd)
 src=$here/modules
 cxx="$here/tools/ycxx-cxx $which --$linkage"
+# Build interfaces before the modules that import them.
+modules="std std.compat ycxx.extensions.cstring ycxx.extensions.functional ycxx.extensions"
 set -e
 if [ "$which" = clang ]; then
   # `std` is a module name reserved to the implementation, which libycxx is.
-  $cxx -Wno-reserved-module-identifier "$@" -fmodule-output="$dir/std.pcm" -c "$src/std.cppm" -o "$dir/std.o"
-  $cxx -Wno-reserved-module-identifier "$@" -fmodule-file=std="$dir/std.pcm" \
-    -fmodule-output="$dir/std.compat.pcm" -c "$src/std.compat.cppm" -o "$dir/std.compat.o"
-  use="-fmodule-file=std=$dir/std.pcm -fmodule-file=std.compat=$dir/std.compat.pcm"
+  use=
+  for module in $modules; do
+    $cxx -Wno-reserved-module-identifier "$@" -fprebuilt-module-path="$dir" \
+      -fmodule-output="$dir/$module.pcm" -c "$src/$module.cppm" -o "$dir/$module.o"
+    use="${use:+$use }-fmodule-file=$module=$dir/$module.pcm"
+  done
 else
   # The module mapper file names each module's CMI (instead of ./gcm.cache, relative to the
   # directory of each compilation).
-  printf 'std %s/std.gcm\nstd.compat %s/std.compat.gcm\n' "$dir" "$dir" >"$dir/module.map"
+  for module in $modules; do
+    printf '%s %s/%s.gcm\n' "$module" "$dir" "$module"
+  done >"$dir/module.map"
   use="-fmodules -fmodule-mapper=$dir/module.map"
-  $cxx $use "$@" -c "$src/std.cppm" -o "$dir/std.o"
-  $cxx $use "$@" -c "$src/std.compat.cppm" -o "$dir/std.compat.o"
+  for module in $modules; do
+    $cxx $use "$@" -c "$src/$module.cppm" -o "$dir/$module.o"
+  done
 fi
-rm -f "$dir/libycxx-modules.a"
-ar rcs "$dir/libycxx-modules.a" "$dir/std.o" "$dir/std.compat.o"
+(
+  cd "$dir"
+  set --
+  for module in $modules; do
+    set -- "$@" "$module.o"
+  done
+  rm -f libycxx-modules.a
+  ar rcs libycxx-modules.a "$@"
+)
 # -freflection (std::meta; the last of -freflection/-fno-reflection decides) goes into the flags:
 # the BMI records it, and GCC 16 crashes on an importer compiled without it (docs/USAGE.md, "Modules").
 reflection=

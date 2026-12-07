@@ -312,10 +312,12 @@ for c in $compilers; do
   done
 
   # 10. the standard library modules (ycxx::modules, a CXX_MODULES file set): examples/modules
-  # imports std.compat, from the installed package and with libycxx built in the project; the
+  # imports std.compat and the extension leaf modules, from the installed package and in-tree; the
   # program must run, use no toolchain C++ library and export nothing of libycxx (the module
   # initializers included).
-  for f in lib/libycxx-modules.a share/libycxx/modules/std.cppm share/libycxx/modules/std.compat.cppm; do
+  for f in lib/libycxx-modules.a share/libycxx/modules/std.cppm share/libycxx/modules/std.compat.cppm \
+           share/libycxx/modules/ycxx.extensions.cppm share/libycxx/modules/ycxx.extensions.cstring.cppm \
+           share/libycxx/modules/ycxx.extensions.functional.cppm; do
     [ -e "$d/prefix/$f" ] || bad $c "modules: installed file missing: $f"
   done
   for how in find_package add_subdirectory; do
@@ -324,7 +326,7 @@ for c in $compilers; do
     [ $how = add_subdirectory ] && src=-DLIBYCXX_SOURCE_DIR=$repo
     if x cmake -S "$repo/examples/modules" -B "$b" $gen -DCMAKE_PREFIX_PATH="$d/prefix" $src &&
        x cmake --build "$b"; then
-      if run_demo "$b/demo_modules" "$log"; then ok $c "modules ($how): import std.compat; build and run"
+      if run_demo "$b/demo_modules" "$log"; then ok $c "modules ($how): import std.compat and the extensions; build and run"
       else bad $c "modules ($how): the program failed (see $log)"; fi
       if links_toolchain_cxx "$b/demo_modules"; then
         bad $c "modules ($how): links the toolchain's C++ library"

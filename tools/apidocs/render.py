@@ -362,6 +362,10 @@ EXTENSION_GUIDES = {
 }
 
 
+def extension_import(header):
+    return f'import ycxx.extensions.{posixpath.basename(header).removesuffix(".hpp")};'
+
+
 def extension_guide(header):
     guide = EXTENSION_GUIDES.get(header)
     if guide:
@@ -373,8 +377,9 @@ def extension_guide(header):
 def facts(pg, cpp, draft):
     rows = []
     if pg.q == 'ycxx' or pg.q.startswith('ycxx::'):
-        rows.append(('Status', 'libycxx extension; include its header (not exported by <code>import std;</code>)'))
+        rows.append(('Status', 'libycxx extension'))
         if guide := extension_guide(pg.header):
+            rows.append(('Import', f'<code>{extension_import(pg.header)}</code>'))
             rows.append(('Guide', guide))
     if pg.header:
         more = ''
@@ -765,6 +770,7 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
         if extension:
             body.append('<div><dt>Status</dt><dd>libycxx extension; not part of the C++ standard</dd></div>')
             if guide := extension_guide(h):
+                body.append(f'<div><dt>Import</dt><dd><code>{extension_import(h)}</code></dd></div>')
                 body.append(f'<div><dt>Guide</dt><dd>{guide}</dd></div>')
         if sec:
             body.append(f'<div><dt>Draft</dt><dd><a href="https://eel.is/c++draft/{sec}" rel="noopener">[{sec}]</a></dd></div>')
@@ -785,6 +791,8 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
             md.append(f'- Draft: [{sec}](https://eel.is/c++draft/{sec})')
         if extension:
             md.append('- A libycxx extension; not part of the C++ standard.')
+            if h in EXTENSION_GUIDES:
+                md.append(f'- Import `{extension_import(h)}`.')
         md += ['', f'{len(items)} entities at namespace scope:', '']
         md += [f'- [`{display_q(pg.q)}`](https://libycxx.org/api/{pg.rel}): {pg.label}' for pg in sorted(items, key=lambda p: p.q.lower())]
         (out / 'headers' / f'{h}.md').write_text('\n'.join(md) + '\n', encoding='utf-8')

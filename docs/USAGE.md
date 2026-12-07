@@ -203,8 +203,8 @@ modules and every importer must agree:
   modules directory built before libycxx recorded the setting has no `-freflection` in its
   `flags`: rebuild it.
 
-With a compiler directly: Clang needs `-fmodule-file=std=<dir>/std.pcm` (and
-`-fmodule-file=std.compat=<dir>/std.compat.pcm`), GCC `-fmodules -fmodule-mapper=<dir>/module.map`
+With a compiler directly, use Clang's `-fmodule-file=<name>=<dir>/<name>.pcm` for each module
+and its dependencies, or GCC's `-fmodules -fmodule-mapper=<dir>/module.map`
 (the file `tools/ycxx-modules` writes; and `-freflection` if the modules were built with it: all
 of these are in `<dir>/flags`), plus `<dir>/libycxx-modules.a` when linking, on top of
 the flags `tools/ycxx-cxx` passes for any libycxx program (`-std=c++26 -nostdinc++ -isystem
@@ -213,6 +213,34 @@ include`, `-nostdlib++` and the archives).
 Limitations: GCC 16 cannot mix `#include` of a standard header and `import std;` in one
 translation unit (its own module bugs; STATUS.md, known compiler gaps); different translation
 units of one program may freely use either. Clang 23 handles both orders. Only Linux is tested.
+### libycxx extensions
+
+Import the module that provides the extensions you use. Both modules export names in
+namespace `ycxx`. Import `ycxx.extensions` to get both groups.
+
+| Import | Names | Header |
+| --- | --- | --- |
+| `import ycxx.extensions.cstring;` | `memset_up_to` | `<ycxx/cstring.hpp>` |
+| `import ycxx.extensions.functional;` | `inplace_function`, `uses_inline_storage`, `uses_inline_storage_v` | `<ycxx/functional.hpp>` |
+
+Link `ycxx::modules` for the default linkage or `ycxx::shared_modules` when selecting the
+shared modules explicitly. At the command line, use `tools/ycxx-modules` and
+`tools/ycxx-cxx --std-modules` as above. For the AVX-512 byte-fill path, use matching target
+flags when building the module interface and the importer.
+
+```cpp
+import std;
+import ycxx.extensions.cstring;
+
+void clear_prefix(std::span<unsigned char> bytes) {
+  ycxx::memset_up_to<32>(bytes.data(), 0, bytes.size());
+}
+```
+
+The individual modules can be imported independently or together. They re-export the same
+declarations as the headers, so other translation units can continue to include them.
+The portable execution provider has its own module, `ycxx.execution.portable`.
+
 ### libycxx's own sources as modules: `src/**/*.cppm`
 
 A source of the library may be a C++ module unit (`src/hosted/print.cppm`) instead of a `.cpp`,

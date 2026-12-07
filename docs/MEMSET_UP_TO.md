@@ -1,8 +1,9 @@
 # Bounded byte fill
 
-Include `<ycxx/cstring.hpp>` to use `ycxx::memset_up_to` when a fill's length is decided at
-runtime and usually falls within a small bound. The function is available in hosted and
-freestanding builds. [API reference](https://libycxx.org/api/headers/ycxx/cstring.hpp.html)
+Use `ycxx::memset_up_to` when a fill's length is decided at runtime and usually falls within
+a small bound. Include `<ycxx/cstring.hpp>` in hosted or freestanding builds, or write
+`import ycxx.extensions.cstring;` in a project using libycxx's named modules.
+[API reference](https://libycxx.org/api/headers/ycxx/cstring.hpp.html) · [Module setup](USAGE.md#libycxx-extensions)
 
 ```cpp
 #include <ycxx/cstring.hpp>
@@ -30,8 +31,9 @@ AVX-512BW, a hint of 64 or less uses one masked store for in-range runtime count
 hint uses two stores that share one mask. On a target with AVX-512VL, hints up to 16 and 32 use
 128-bit and 256-bit stores respectively.
 
-The fast path depends on the instruction set enabled for the calling code at compile time.
-Build for AVX-512BW only when the deployment target supports it. The ordinary compiler
+The fast path depends on the instruction set enabled at compile time. When using the named
+module, build its interface with the same ISA flags as your code. Build for AVX-512BW only
+when the deployment target supports it. The ordinary compiler
 builtin handles targets without the fast path, lengths the compiler already knows, and
 counts above the hint.
 

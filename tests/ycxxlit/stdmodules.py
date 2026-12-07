@@ -1,6 +1,6 @@
-"""The standard library modules std and std.compat for the lit formats.
+"""The standard and extension modules for the lit formats.
 
-A test that imports them (own suite: `// MODULES: std` or `// MODULES: std.compat`; libc++'s:
+A test that imports them (own suite: `// MODULES:`; libc++'s:
 `// MODULE_DEPENDENCIES: std`) is compiled with `tools/ycxx-cxx <cc> --std-modules=<dir>`, whose
 modules tools/ycxx-modules built with the test's own compile flags (a BMI is only valid with the
 options it was built with). The modules are built once per compiler, set of flags and state of
@@ -9,7 +9,7 @@ reused by every test (and lit worker) that needs the same ones.
 
 Before that, the compiler is asked to build a trivial module interface unit with the same flags:
 if it cannot, the test is UNSUPPORTED with the compiler's reason (a compiler without C++20
-modules). A compiler that builds modules but fails on std or std.compat is a FAIL of the test,
+modules). A compiler that builds modules but fails on a libycxx module is a FAIL of the test,
 with the transcript of the module build.
 """
 import fcntl, hashlib, os, shutil, tempfile

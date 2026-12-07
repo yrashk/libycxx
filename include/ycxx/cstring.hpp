@@ -27,7 +27,8 @@ namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] ycxx { inline namespace 
 
 /** @brief Fills a byte range whose length is usually at most `_Limit`.
  *
- * Include `<ycxx/cstring.hpp>`. Writes exactly `__count` copies of `__value` converted to
+ * Include `<ycxx/cstring.hpp>` or import `ycxx.extensions.cstring`.
+ * Writes exactly `__count` copies of `__value` converted to
  * `unsigned char`. The destination may be unaligned. A zero count returns without accessing
  * memory and accepts a null destination.
  *

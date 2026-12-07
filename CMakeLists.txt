@@ -285,7 +285,8 @@ else()
         src/pal/wasi/raw/crt_atexit.c
         src/pal/wasi/raw/crt_mem.c
         src/pal/wasi/raw/crt_int128.c
-        src/pal/wasi/raw/crt_float128.c)
+        src/pal/wasi/raw/crt_float128.c
+        src/pal/wasi/raw/crt_complex.c)
     endif()
   endif()
   if(_ycxx_clib)
@@ -494,10 +495,15 @@ if(YCXX_STATIC)
   if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
     add_library(ycxx_wasi_crt STATIC
       src/pal/wasi/raw/crt_start.c
+      src/pal/wasi/raw/crt_main_void.c
+      src/pal/wasi/raw/crt_main_cxx_void.c
+      src/pal/wasi/raw/crt_main_argc_argv.c
+      src/pal/wasi/raw/crt_main_cxx_argc.c
       src/pal/wasi/raw/crt_atexit.c
       src/pal/wasi/raw/crt_mem.c
       src/pal/wasi/raw/crt_int128.c
-      src/pal/wasi/raw/crt_float128.c)
+      src/pal/wasi/raw/crt_float128.c
+      src/pal/wasi/raw/crt_complex.c)
     set_target_properties(ycxx_wasi_crt PROPERTIES
       OUTPUT_NAME ycxx-wasi-crt
       EXPORT_NAME wasi_crt
@@ -507,7 +513,9 @@ if(YCXX_STATIC)
       -ffreestanding -nostdinc "SHELL:-isystem ${_ycxx_c_compiler_include}" ${_ycxx_warnings})
     set_source_files_properties(
       src/pal/wasi/raw/crt_mem.c
+      src/pal/wasi/raw/crt_int128.c
       src/pal/wasi/raw/crt_float128.c
+      src/pal/wasi/raw/crt_complex.c
       PROPERTIES COMPILE_OPTIONS -fno-builtin)
   endif()
 endif()

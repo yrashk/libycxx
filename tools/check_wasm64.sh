@@ -207,4 +207,65 @@ cmp -s "$out/stdio_getenv_cmath_hosted.m64.err" "$out/stdio_getenv_cmath.expecte
   fail "stdio_getenv_cmath_hosted: unexpected stderr: $(cat "$out/stdio_getenv_cmath_hosted.m64.err")"
 pass=$((pass + 1))
 
+echo "==> Raw-WASI %a/%A/%La/%LA hexfloat and IEEE-754 ties-to-even rounding"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/stdio_hexfloat_rounding.cpp" -o "$out/stdio_hexfloat_rounding.wasm"
+run_both_wasmtime stdio_hexfloat_rounding "$out/stdio_hexfloat_rounding.wasm"
+pass=$((pass + 1))
+
+echo "==> __muloti4 and C99 Annex G complex builtins (__mul{s,d,t}c3, __div{s,d,t}c3)"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/muloti4_complex_builtins.cpp" -o "$out/muloti4_complex_builtins.wasm"
+run_both_wasmtime muloti4_complex_builtins "$out/muloti4_complex_builtins.wasm"
+pass=$((pass + 1))
+
+echo "==> Archive main() / main(int, char**) extraction and missing-main diagnostic"
+ar_bin=llvm-ar-23
+if ! command -v "$ar_bin" >/dev/null 2>&1; then
+  ar_bin=llvm-ar
+fi
+"$clang_bin" --target=wasm64-wasip1 -std=c++26 -O2 -Wall -Wextra -Werror \
+  -nostdinc++ -fno-exceptions -isystem "$repo/include" \
+  -c "$repo/tests/wasm64/archive_main_void.cpp" -o "$out/archive_main_void.o"
+"$ar_bin" rcs "$out/libmain_void.a" "$out/archive_main_void.o"
+"$clang_bin" --target=wasm64-wasip1 -nostdlib -Wl,--entry=_start -Wl,--fatal-warnings \
+  "$out/libmain_void.a" "$build_dir/libycxx.a" "$build_dir/libycxx-abi.a" "$build_dir/libycxx-wasi-crt.a" \
+  -Wl,-u,__ycxx_allocation_table_anchor -o "$out/archive_main_void.wasm"
+"$validate" --enable-memory64 "$out/archive_main_void.wasm"
+set +e
+"$wt" "$out/archive_main_void.wasm" >"$out/archive_main_void.out" 2>"$out/archive_main_void.err"
+rc=$?
+set -e
+[ "$rc" = 42 ] || fail "archive_main_void: expected exit 42, got $rc"
+printf 'archive-main-void\n' >"$out/archive_main_void.expected"
+cmp -s "$out/archive_main_void.out" "$out/archive_main_void.expected" ||
+  fail "archive_main_void: unexpected stdout: $(cat "$out/archive_main_void.out")"
+
+"$clang_bin" --target=wasm64-wasip1 -std=c++26 -O2 -Wall -Wextra -Werror \
+  -nostdinc++ -fno-exceptions -isystem "$repo/include" \
+  -c "$repo/tests/wasm64/archive_main_argc.cpp" -o "$out/archive_main_argc.o"
+"$clang_bin" --target=wasm64-wasip1 -std=c++26 -O2 -Wall -Wextra -Werror \
+  -nostdinc++ -fno-exceptions -isystem "$repo/include" \
+  -c "$repo/tests/wasm64/archive_main_helper.cpp" -o "$out/archive_main_helper.o"
+"$ar_bin" rcs "$out/libmain_argc.a" "$out/archive_main_argc.o"
+"$clang_bin" --target=wasm64-wasip1 -nostdlib -Wl,--entry=_start -Wl,--fatal-warnings \
+  "$out/archive_main_helper.o" "$out/libmain_argc.a" "$build_dir/libycxx.a" "$build_dir/libycxx-abi.a" "$build_dir/libycxx-wasi-crt.a" \
+  -Wl,-u,__ycxx_allocation_table_anchor -o "$out/archive_main_argc.wasm"
+"$validate" --enable-memory64 "$out/archive_main_argc.wasm"
+set +e
+"$wt" --argv0 prog64 "$out/archive_main_argc.wasm" one two >"$out/archive_main_argc.out" 2>"$out/archive_main_argc.err"
+rc=$?
+set -e
+[ "$rc" = 42 ] || fail "archive_main_argc: expected exit 42, got $rc"
+printf 'archive-main-argc=3 helper=7\n' >"$out/archive_main_argc.expected"
+cmp -s "$out/archive_main_argc.out" "$out/archive_main_argc.expected" ||
+  fail "archive_main_argc: unexpected stdout: $(cat "$out/archive_main_argc.out")"
+
+if "$clang_bin" --target=wasm64-wasip1 -nostdlib -Wl,--entry=_start \
+    "$out/archive_main_helper.o" "$build_dir/libycxx.a" "$build_dir/libycxx-abi.a" "$build_dir/libycxx-wasi-crt.a" \
+    -Wl,-u,__ycxx_allocation_table_anchor -o "$out/no_main.wasm" 2>"$out/no_main.err"; then
+  fail "no_main: linking without main() unexpectedly succeeded"
+fi
+grep -q "main" "$out/no_main.err" ||
+  fail "no_main: link error did not mention main: $(cat "$out/no_main.err")"
+pass=$((pass + 1))
+
 echo "wasm64-wasip1 suite: $pass/$pass checks passed (wasm-validate --enable-memory64 + wasmtime -W memory64=y + default wasmtime)"

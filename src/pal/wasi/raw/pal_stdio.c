@@ -302,66 +302,420 @@ static void fmt_uint(struct fmt_sink* sk, uint64_t val, unsigned base, bool uppe
   fmt_padded_number(sk, flags, width, prefix, prefix_len, body, len, extra_zeros);
 }
 
-static int normalize_double(double* val) {
-  double x = *val;
-  if (x == 0.0)
-    return 0;
-  int exp10 = 0;
-  static const double pos_pows[] = {1e256, 1e128, 1e64, 1e32, 1e16, 1e8, 1e4, 1e2, 1e1};
-  static const double neg_pows[] = {1e-256, 1e-128, 1e-64, 1e-32, 1e-16, 1e-8, 1e-4, 1e-2, 1e-1};
-  static const int steps[] = {256, 128, 64, 32, 16, 8, 4, 2, 1};
-  if (x >= 10.0) {
-    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
-      if (x >= pos_pows[i]) {
-        x *= neg_pows[i];
-        exp10 += steps[i];
-      }
-    }
-    while (x >= 10.0) {
-      x *= 0.1;
-      ++exp10;
-    }
-  } else if (x < 1.0) {
-    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
-      if (x < neg_pows[i]) {
-        x *= pos_pows[i];
-        exp10 -= steps[i];
-      }
-    }
-    while (x < 1.0) {
-      x *= 10.0;
-      --exp10;
-    }
+static void fmt_hexfloat_parts(struct fmt_sink* sk, bool neg, bool is_inf, bool is_nan,
+                               unsigned lead, uint8_t* nibs, int nnibs, int exp2,
+                               bool upper, unsigned flags, int width, int prec) {
+  char sign_prefix[2];
+  size_t sign_len = 0;
+  if (neg)
+    sign_prefix[sign_len++] = '-';
+  else if ((flags & FLAG_PLUS) != 0u)
+    sign_prefix[sign_len++] = '+';
+  else if ((flags & FLAG_SPACE) != 0u)
+    sign_prefix[sign_len++] = ' ';
+
+  if (is_inf || is_nan) {
+    const char* s = is_nan ? (upper ? "NAN" : "nan") : (upper ? "INF" : "inf");
+    fmt_padded_number(sk, flags & ~FLAG_ZERO, width, sign_prefix, sign_len, s, 3u, 0u);
+    return;
   }
-  *val = x;
-  return exp10;
+
+  const char* hex = upper ? "0123456789ABCDEF" : "0123456789abcdef";
+  int emit_nibs = nnibs;
+  size_t trail_zeros = 0;
+
+  if (prec < 0) {
+    while (emit_nibs > 0 && nibs[emit_nibs - 1] == 0u)
+      --emit_nibs;
+  } else if (prec < nnibs) {
+    uint8_t guard = nibs[prec];
+    bool sticky = false;
+    for (int k = prec + 1; k < nnibs; ++k) {
+      if (nibs[k] != 0u) {
+        sticky = true;
+        break;
+      }
+    }
+    unsigned last = (prec > 0) ? (unsigned)nibs[prec - 1] : lead;
+    if (guard > 8u || (guard == 8u && (sticky || (last & 1u) != 0u))) {
+      bool carry = true;
+      for (int i = prec - 1; i >= 0 && carry; --i) {
+        if (nibs[i] < 15u) {
+          ++nibs[i];
+          carry = false;
+        } else {
+          nibs[i] = 0u;
+        }
+      }
+      if (carry)
+        ++lead;
+    }
+    emit_nibs = prec;
+  } else {
+    emit_nibs = nnibs;
+    trail_zeros = (size_t)(prec - nnibs);
+  }
+
+  char prefix[4];
+  size_t prefix_len = 0;
+  for (size_t i = 0; i < sign_len; ++i)
+    prefix[prefix_len++] = sign_prefix[i];
+  prefix[prefix_len++] = '0';
+  prefix[prefix_len++] = upper ? 'X' : 'x';
+
+  char ebuf[16];
+  size_t elen = 0;
+  ebuf[elen++] = upper ? 'P' : 'p';
+  ebuf[elen++] = exp2 < 0 ? '-' : '+';
+  unsigned ae = exp2 < 0 ? (unsigned)(-exp2) : (unsigned)exp2;
+  char erev[12];
+  size_t erlen = 0;
+  do {
+    erev[erlen++] = (char)('0' + (ae % 10u));
+    ae /= 10u;
+  } while (ae != 0u);
+  for (size_t i = 0; i < erlen; ++i)
+    ebuf[elen++] = erev[erlen - 1u - i];
+
+  size_t frac_len = (size_t)emit_nibs + trail_zeros;
+  bool dot = frac_len > 0u || (flags & FLAG_ALT) != 0u;
+  size_t total = prefix_len + 1u + (dot ? 1u : 0u) + frac_len + elen;
+  size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
+  bool left = (flags & FLAG_LEFT) != 0u;
+  bool zero = (flags & FLAG_ZERO) != 0u && !left;
+
+  if (!left && !zero)
+    sink_repeat(sk, ' ', pad);
+  sink_puts(sk, prefix, prefix_len);
+  if (zero)
+    sink_repeat(sk, '0', pad);
+  sink_putc(sk, hex[lead & 15u]);
+  if (dot)
+    sink_putc(sk, '.');
+  for (int i = 0; i < emit_nibs; ++i)
+    sink_putc(sk, hex[nibs[i] & 15u]);
+  sink_repeat(sk, '0', trail_zeros);
+  sink_puts(sk, ebuf, elen);
+  if (left)
+    sink_repeat(sk, ' ', pad);
 }
 
-static bool extract_and_round_digits(double m, int count, char* out) {
-  int limit = count > 22 ? 22 : count;
-  for (int i = 0; i < limit; ++i) {
-    int d = (int)m;
-    if (d < 0)
-      d = 0;
-    if (d > 9)
-      d = 9;
-    out[i] = (char)('0' + d);
-    m = (m - (double)d) * 10.0;
+static void fmt_hexfloat_d(struct fmt_sink* sk, double x, bool upper,
+                           unsigned flags, int width, int prec) {
+  union {
+    double d;
+    uint64_t u;
+  } bits;
+  bits.d = x;
+  bool neg = (bits.u >> 63) != 0u;
+  uint64_t exp_bits = (bits.u >> 52) & 0x7ffu;
+  uint64_t mant = bits.u & ((1ull << 52) - 1u);
+  if (exp_bits == 0x7ffu) {
+    uint8_t dummy[1] = {0};
+    fmt_hexfloat_parts(sk, neg, mant == 0u, mant != 0u, 0u, dummy, 0, 0, upper, flags, width, prec);
+    return;
   }
-  int guard = (int)m;
-  if (guard >= 5) {
-    int i = limit - 1;
-    while (i >= 0) {
-      if (out[i] < '9') {
-        ++out[i];
-        return false;
-      }
-      out[i] = '0';
-      --i;
+  uint8_t nibs[13];
+  for (int i = 0; i < 13; ++i)
+    nibs[i] = (uint8_t)((mant >> (48 - i * 4)) & 0xfu);
+  unsigned lead = 0u;
+  int exp2 = 0;
+  if (exp_bits == 0u) {
+    lead = 0u;
+    exp2 = (mant == 0u) ? 0 : -1022;
+  } else {
+    lead = 1u;
+    exp2 = (int)exp_bits - 1023;
+  }
+  fmt_hexfloat_parts(sk, neg, false, false, lead, nibs, 13, exp2, upper, flags, width, prec);
+}
+
+static void fmt_hexfloat_ld(struct fmt_sink* sk, long double x, bool upper,
+                            unsigned flags, int width, int prec) {
+  if (sizeof(long double) == sizeof(double)) {
+    fmt_hexfloat_d(sk, (double)x, upper, flags, width, prec);
+    return;
+  }
+  union {
+    long double ld;
+    struct {
+      uint64_t lo;
+      uint64_t hi;
+    } parts;
+  } in;
+  in.ld = x;
+  bool neg = (in.parts.hi >> 63) != 0u;
+  uint64_t exp_bits = (in.parts.hi >> 48) & 0x7fffu;
+  uint64_t mant_hi = in.parts.hi & 0x0000ffffffffffffull;
+  uint64_t mant_lo = in.parts.lo;
+  if (exp_bits == 0x7fffu) {
+    bool is_zero_mant = (mant_hi == 0u && mant_lo == 0u);
+    uint8_t dummy[1] = {0};
+    fmt_hexfloat_parts(sk, neg, is_zero_mant, !is_zero_mant, 0u, dummy, 0, 0, upper, flags, width, prec);
+    return;
+  }
+  uint8_t nibs[28];
+  for (int i = 0; i < 12; ++i)
+    nibs[i] = (uint8_t)((mant_hi >> (44 - i * 4)) & 0xfu);
+  for (int i = 0; i < 16; ++i)
+    nibs[12 + i] = (uint8_t)((mant_lo >> (60 - i * 4)) & 0xfu);
+  unsigned lead = 0u;
+  int exp2 = 0;
+  if (exp_bits == 0u) {
+    lead = 0u;
+    exp2 = (mant_hi == 0u && mant_lo == 0u) ? 0 : -16382;
+  } else {
+    lead = 1u;
+    exp2 = (int)exp_bits - 16383;
+  }
+  fmt_hexfloat_parts(sk, neg, false, false, lead, nibs, 28, exp2, upper, flags, width, prec);
+}
+
+// Exact integer decimal helpers for IEEE-754 binary64 (ties-to-even rounding).
+struct bin64_exact {
+  uint64_t sig;  // odd significand, or 0 if value is 0
+  int exp2;      // exact value is sig * 2^exp2
+};
+
+static struct bin64_exact decompose_bin64(uint64_t exp_bits, uint64_t mant) {
+  struct bin64_exact r = {0u, 0};
+  if (exp_bits == 0u) {
+    if (mant == 0u)
+      return r;
+    r.sig = mant;
+    r.exp2 = -1074;
+  } else {
+    r.sig = (1ull << 52) | mant;
+    r.exp2 = (int)exp_bits - 1023 - 52;
+  }
+  while ((r.sig & 1u) == 0u) {
+    r.sig >>= 1;
+    ++r.exp2;
+  }
+  return r;
+}
+
+// Compute exact base-10 digits of sig * 2^exp2 (exp2 >= 0) into out (at most 310 digits).
+static int exact_int_digits(uint64_t sig, int exp2, char* out) {
+  uint32_t limbs[38];
+  const uint32_t base = 1000000000u;
+  int nlimbs = 0;
+  limbs[nlimbs++] = (uint32_t)(sig % base);
+  if (sig >= base)
+    limbs[nlimbs++] = (uint32_t)(sig / base);
+
+  int rem = exp2;
+  while (rem > 0) {
+    int s = rem > 29 ? 29 : rem;
+    uint64_t mul = 1ull << s;
+    uint64_t carry = 0u;
+    for (int i = 0; i < nlimbs; ++i) {
+      uint64_t v = (uint64_t)limbs[i] * mul + carry;
+      limbs[i] = (uint32_t)(v % base);
+      carry = v / base;
     }
-    return true;
+    while (carry != 0u) {
+      limbs[nlimbs++] = (uint32_t)(carry % base);
+      carry /= base;
+    }
+    rem -= s;
+  }
+
+  int pos = 0;
+  char top[12];
+  int tlen = 0;
+  uint32_t tv = limbs[nlimbs - 1];
+  do {
+    top[tlen++] = (char)('0' + (tv % 10u));
+    tv /= 10u;
+  } while (tv != 0u);
+  for (int i = tlen - 1; i >= 0; --i)
+    out[pos++] = top[i];
+
+  for (int li = nlimbs - 2; li >= 0; --li) {
+    uint32_t v = limbs[li];
+    for (int d = 8; d >= 0; --d) {
+      out[pos + d] = (char)('0' + (v % 10u));
+      v /= 10u;
+    }
+    pos += 9;
+  }
+  return pos;
+}
+
+struct frac_state {
+  uint32_t words[36];
+  int top;
+  int bit;
+  int nwords;
+};
+
+static void frac_init(struct frac_state* st, uint64_t fnum, int k) {
+  st->top = k >> 5;
+  st->bit = k & 31;
+  st->nwords = st->top + (st->bit != 0 ? 1 : 0);
+  for (int i = 0; i < st->nwords; ++i)
+    st->words[i] = 0u;
+  if (st->nwords > 0)
+    st->words[0] = (uint32_t)fnum;
+  if (st->nwords > 1)
+    st->words[1] = (uint32_t)(fnum >> 32);
+}
+
+static int frac_next_digit(struct frac_state* st) {
+  uint64_t carry = 0u;
+  for (int i = 0; i < st->nwords; ++i) {
+    uint64_t v = (uint64_t)st->words[i] * 10u + carry;
+    st->words[i] = (uint32_t)v;
+    carry = v >> 32;
+  }
+  if (st->bit == 0)
+    return (int)carry;
+  uint32_t digit = (uint32_t)((carry << (32 - st->bit)) | (st->words[st->top] >> st->bit));
+  st->words[st->top] &= (1u << st->bit) - 1u;
+  return (int)digit;
+}
+
+static bool frac_nonzero(const struct frac_state* st) {
+  for (int i = 0; i < st->nwords; ++i) {
+    if (st->words[i] != 0u)
+      return true;
   }
   return false;
+}
+
+static bool round_digits_ties_even(char* digs, int len, int guard, bool sticky) {
+  bool last_odd = len > 0 && (((digs[len - 1] - '0') & 1) != 0);
+  if (guard < 5 || (guard == 5 && !sticky && !last_odd))
+    return false;
+  for (int i = len - 1; i >= 0; --i) {
+    if (digs[i] < '9') {
+      ++digs[i];
+      return false;
+    }
+    digs[i] = '0';
+  }
+  return true;
+}
+
+// Extract exact rounded scientific digits (up to `nsig` digits, exact count in *out_len)
+// and exact base-10 exponent into *out_exp10 for non-zero bin64_exact.
+static void bin64_extract_sci(struct bin64_exact bx, int nsig,
+                              char* out, int out_cap, int* out_len, int* out_exp10) {
+  int cap = nsig < out_cap ? nsig : out_cap;
+  if (bx.sig == 0u) {
+    for (int i = 0; i < cap; ++i)
+      out[i] = '0';
+    *out_len = cap;
+    *out_exp10 = 0;
+    return;
+  }
+  if (bx.exp2 >= 0) {
+    char idigs[320];
+    int n = exact_int_digits(bx.sig, bx.exp2, idigs);
+    int exp10 = n - 1;
+    int take = cap < n ? cap : n;
+    for (int i = 0; i < take; ++i)
+      out[i] = idigs[i];
+    if (nsig < n) {
+      int guard = idigs[nsig] - '0';
+      bool sticky = false;
+      for (int i = nsig + 1; i < n; ++i) {
+        if (idigs[i] != '0') {
+          sticky = true;
+          break;
+        }
+      }
+      if (round_digits_ties_even(out, take, guard, sticky)) {
+        out[0] = '1';
+        for (int i = 1; i < take; ++i)
+          out[i] = '0';
+        ++exp10;
+      }
+    }
+    *out_len = take;
+    *out_exp10 = exp10;
+    return;
+  }
+
+  int k = -bx.exp2;
+  uint64_t ipart = (k < 64) ? (bx.sig >> k) : 0ull;
+  uint64_t fnum = (k < 64) ? (bx.sig & ((1ull << k) - 1ull)) : bx.sig;
+  struct frac_state fst;
+  frac_init(&fst, fnum, k);
+
+  if (ipart != 0u) {
+    char irev[24];
+    int ilen = 0;
+    uint64_t tmp = ipart;
+    do {
+      irev[ilen++] = (char)('0' + (tmp % 10u));
+      tmp /= 10u;
+    } while (tmp != 0u);
+    char idigs[24];
+    for (int i = 0; i < ilen; ++i)
+      idigs[i] = irev[ilen - 1 - i];
+    int exp10 = ilen - 1;
+    int total_exact = ilen + k;
+    int take = cap < total_exact ? cap : total_exact;
+    int from_int = take < ilen ? take : ilen;
+    for (int i = 0; i < from_int; ++i)
+      out[i] = idigs[i];
+    for (int i = from_int; i < take; ++i)
+      out[i] = (char)('0' + frac_next_digit(&fst));
+    if (nsig < total_exact) {
+      int guard = 0;
+      bool sticky = false;
+      if (nsig < ilen) {
+        guard = idigs[nsig] - '0';
+        for (int i = nsig + 1; i < ilen; ++i) {
+          if (idigs[i] != '0') {
+            sticky = true;
+            break;
+          }
+        }
+        if (fnum != 0u)
+          sticky = true;
+      } else {
+        guard = frac_next_digit(&fst);
+        sticky = frac_nonzero(&fst);
+      }
+      if (round_digits_ties_even(out, take, guard, sticky)) {
+        out[0] = '1';
+        for (int i = 1; i < take; ++i)
+          out[i] = '0';
+        ++exp10;
+      }
+    }
+    *out_len = take;
+    *out_exp10 = exp10;
+    return;
+  }
+
+  int exp10 = -1;
+  int first = frac_next_digit(&fst);
+  while (first == 0) {
+    --exp10;
+    first = frac_next_digit(&fst);
+  }
+  int remaining = k + exp10;
+  int total_exact = 1 + (remaining > 0 ? remaining : 0);
+  int take = cap < total_exact ? cap : total_exact;
+  out[0] = (char)('0' + first);
+  for (int i = 1; i < take; ++i)
+    out[i] = (char)('0' + frac_next_digit(&fst));
+  if (nsig < total_exact) {
+    int guard = frac_next_digit(&fst);
+    bool sticky = frac_nonzero(&fst);
+    if (round_digits_ties_even(out, take, guard, sticky)) {
+      out[0] = '1';
+      for (int i = 1; i < take; ++i)
+        out[i] = '0';
+      ++exp10;
+    }
+  }
+  *out_len = take;
+  *out_exp10 = exp10;
 }
 
 static void fmt_double(struct fmt_sink* sk, double x, char spec,
@@ -391,8 +745,7 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
     return;
   }
 
-  bits.u &= ~(1ull << 63);
-  double ax = bits.d;
+  struct bin64_exact bx = decompose_bin64(exp_bits, mant);
   if (prec < 0)
     prec = 6;
 
@@ -401,13 +754,11 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
   if (mode == 'g') {
     if (prec == 0)
       prec = 1;
-    double m = ax;
-    int exp10 = normalize_double(&m);
-    if (ax != 0.0) {
-      char probe[24];
-      if (extract_and_round_digits(m, prec, probe))
-        ++exp10;
-    }
+    char probe[1100];
+    int plen = 0;
+    int exp10 = 0;
+    if (bx.sig != 0u)
+      bin64_extract_sci(bx, prec, probe, (int)sizeof probe, &plen, &exp10);
     trim_zeros = (flags & FLAG_ALT) == 0u;
     if (exp10 < -4 || exp10 >= prec) {
       mode = 'e';
@@ -419,25 +770,22 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
   }
 
   if (mode == 'e') {
-    double m = ax;
-    int exp10 = normalize_double(&m);
-    char sig[24];
+    char sig[1100];
+    int slen = 0;
+    int exp10 = 0;
     int nsig = prec + 1;
-    int cap_sig = nsig > 22 ? 22 : nsig;
-    bool carry = extract_and_round_digits(m, cap_sig, sig);
-    if (carry) {
-      sig[0] = '1';
-      for (int i = 1; i < cap_sig; ++i)
-        sig[i] = '0';
-      if (ax != 0.0)
-        ++exp10;
-    }
+    bin64_extract_sci(bx, nsig, sig, (int)sizeof sig, &slen, &exp10);
     int frac_len = prec;
+    int sig_frac = slen > 1 ? slen - 1 : 0;
     if (trim_zeros) {
-      if (frac_len > cap_sig - 1)
-        frac_len = cap_sig - 1;
+      if (frac_len > sig_frac)
+        frac_len = sig_frac;
       while (frac_len > 0 && sig[frac_len] == '0')
         --frac_len;
+      if (sig_frac > frac_len)
+        sig_frac = frac_len;
+    } else if (sig_frac > frac_len) {
+      sig_frac = frac_len;
     }
     char ebuf[8];
     size_t elen = 0;
@@ -454,9 +802,6 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
       ebuf[elen++] = (char)('0' + (ae % 10u));
     }
     bool dot = frac_len > 0 || (flags & FLAG_ALT) != 0u;
-    int sig_frac = (cap_sig > 1) ? (cap_sig - 1) : 0;
-    if (sig_frac > frac_len)
-      sig_frac = frac_len;
     size_t trail_zeros = (size_t)(frac_len - sig_frac);
     size_t total = prefix_len + 1u + (dot ? 1u : 0u) + (size_t)frac_len + elen;
     size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
@@ -467,7 +812,7 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
     sink_puts(sk, prefix, prefix_len);
     if (zero)
       sink_repeat(sk, '0', pad);
-    sink_putc(sk, sig[0]);
+    sink_putc(sk, slen > 0 ? sig[0] : '0');
     if (dot)
       sink_putc(sk, '.');
     if (sig_frac > 0)
@@ -480,40 +825,16 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
   }
 
   // Fixed ('f' / 'F')
-  if (ax < 1e18) {
-    uint64_t ipart = (uint64_t)ax;
-    double frac = ax - (double)ipart;
-    char fdigs[24];
-    int cap_f = prec > 22 ? 22 : prec;
-    if (cap_f > 0) {
-      if (extract_and_round_digits(frac * 10.0, cap_f, fdigs)) {
-        ++ipart;
-        for (int i = 0; i < cap_f; ++i)
-          fdigs[i] = '0';
-      }
-    } else if (frac >= 0.5) {
-      if (frac > 0.5 || (ipart & 1u) != 0u)
-        ++ipart;
-    }
-    char irev[24];
+  if (bx.sig == 0u || bx.exp2 >= 0) {
+    char ibuf[320];
     size_t ilen = 0;
-    do {
-      irev[ilen++] = (char)('0' + (ipart % 10u));
-      ipart /= 10u;
-    } while (ipart != 0u);
-    char ibuf[24];
-    for (size_t i = 0; i < ilen; ++i)
-      ibuf[i] = irev[ilen - 1u - i];
-    int frac_len = prec;
-    if (trim_zeros) {
-      if (frac_len > cap_f)
-        frac_len = cap_f;
-      while (frac_len > 0 && fdigs[frac_len - 1] == '0')
-        --frac_len;
+    if (bx.sig == 0u) {
+      ibuf[ilen++] = '0';
+    } else {
+      ilen = (size_t)exact_int_digits(bx.sig, bx.exp2, ibuf);
     }
+    int frac_len = trim_zeros ? 0 : prec;
     bool dot = frac_len > 0 || (flags & FLAG_ALT) != 0u;
-    int sig_frac = frac_len < cap_f ? frac_len : cap_f;
-    size_t trail_zeros = (size_t)(frac_len - sig_frac);
     size_t total = prefix_len + ilen + (dot ? 1u : 0u) + (size_t)frac_len;
     size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
     bool left = (flags & FLAG_LEFT) != 0u;
@@ -526,29 +847,61 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
     sink_puts(sk, ibuf, ilen);
     if (dot)
       sink_putc(sk, '.');
-    if (sig_frac > 0)
-      sink_puts(sk, fdigs, (size_t)sig_frac);
-    sink_repeat(sk, '0', trail_zeros);
+    sink_repeat(sk, '0', (size_t)frac_len);
     if (left)
       sink_repeat(sk, ' ', pad);
     return;
   }
 
-  // Large fixed value (ax >= 1e18): normalize and emit integer digits + zero tail.
-  double m = ax;
-  int exp10 = normalize_double(&m);
-  char sig[24];
-  int cap_sig = 18;
-  if (extract_and_round_digits(m, cap_sig, sig)) {
-    sig[0] = '1';
-    for (int i = 1; i < cap_sig; ++i)
-      sig[i] = '0';
-    ++exp10;
+  int k = -bx.exp2;
+  uint64_t ipart = (k < 64) ? (bx.sig >> k) : 0ull;
+  uint64_t fnum = (k < 64) ? (bx.sig & ((1ull << k) - 1ull)) : bx.sig;
+  struct frac_state fst;
+  frac_init(&fst, fnum, k);
+
+  char fdigs[1100];
+  int cap_f = prec < k ? prec : k;
+  if (cap_f > (int)sizeof fdigs)
+    cap_f = (int)sizeof fdigs;
+
+  if (prec == 0) {
+    int guard = frac_next_digit(&fst);
+    bool sticky = frac_nonzero(&fst);
+    if (guard > 5 || (guard == 5 && (sticky || (ipart & 1u) != 0u)))
+      ++ipart;
+  } else {
+    for (int i = 0; i < cap_f; ++i)
+      fdigs[i] = (char)('0' + frac_next_digit(&fst));
+    if (prec < k) {
+      int guard = frac_next_digit(&fst);
+      bool sticky = frac_nonzero(&fst);
+      if (round_digits_ties_even(fdigs, cap_f, guard, sticky))
+        ++ipart;
+    }
   }
-  int int_digits = exp10 + 1;
-  int frac_len = trim_zeros ? 0 : prec;
+
+  char irev[24];
+  size_t ilen = 0;
+  do {
+    irev[ilen++] = (char)('0' + (ipart % 10u));
+    ipart /= 10u;
+  } while (ipart != 0u);
+  char ibuf[24];
+  for (size_t i = 0; i < ilen; ++i)
+    ibuf[i] = irev[ilen - 1u - i];
+
+  int frac_len = prec;
+  int sig_frac = frac_len < cap_f ? frac_len : cap_f;
+  if (trim_zeros) {
+    if (frac_len > cap_f)
+      frac_len = cap_f;
+    while (frac_len > 0 && fdigs[frac_len - 1] == '0')
+      --frac_len;
+    sig_frac = frac_len;
+  }
   bool dot = frac_len > 0 || (flags & FLAG_ALT) != 0u;
-  size_t total = prefix_len + (size_t)int_digits + (dot ? 1u : 0u) + (size_t)frac_len;
+  size_t trail_zeros = (size_t)(frac_len - sig_frac);
+  size_t total = prefix_len + ilen + (dot ? 1u : 0u) + (size_t)frac_len;
   size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0u;
   bool left = (flags & FLAG_LEFT) != 0u;
   bool zero = (flags & FLAG_ZERO) != 0u && !left;
@@ -557,11 +910,12 @@ static void fmt_double(struct fmt_sink* sk, double x, char spec,
   sink_puts(sk, prefix, prefix_len);
   if (zero)
     sink_repeat(sk, '0', pad);
-  for (int i = 0; i < int_digits; ++i)
-    sink_putc(sk, i < cap_sig ? sig[i] : '0');
+  sink_puts(sk, ibuf, ilen);
   if (dot)
     sink_putc(sk, '.');
-  sink_repeat(sk, '0', (size_t)frac_len);
+  if (sig_frac > 0)
+    sink_puts(sk, fdigs, (size_t)sig_frac);
+  sink_repeat(sk, '0', trail_zeros);
   if (left)
     sink_repeat(sk, ' ', pad);
 }
@@ -747,6 +1101,14 @@ static void vformat_to_sink(struct fmt_sink* sk, const char* fmt, va_list ap) {
           hex[i] = rev[len - 1u - i];
       }
       fmt_padded_number(sk, flags, width, "0x", 2u, hex, len, 0u);
+      break;
+    }
+    case 'a':
+    case 'A': {
+      if (lm == LEN_CAP_L)
+        fmt_hexfloat_ld(sk, va_arg(ap, long double), spec == 'A', flags, width, prec);
+      else
+        fmt_hexfloat_d(sk, va_arg(ap, double), spec == 'A', flags, width, prec);
       break;
     }
     case 'f':

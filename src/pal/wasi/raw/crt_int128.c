@@ -171,3 +171,66 @@ i128 __modti3(i128 a, i128 b) {
     rem = (u128)0 - rem;
   return (i128)rem;
 }
+
+static void umul64_full(uint64_t a, uint64_t b, uint64_t* hi_out, uint64_t* lo_out) {
+  uint64_t a0 = a & 0xffffffffull;
+  uint64_t a1 = a >> 32;
+  uint64_t b0 = b & 0xffffffffull;
+  uint64_t b1 = b >> 32;
+  uint64_t p00 = a0 * b0;
+  uint64_t p01 = a0 * b1;
+  uint64_t p10 = a1 * b0;
+  uint64_t p11 = a1 * b1;
+  uint64_t mid = (p00 >> 32) + (p01 & 0xffffffffull) + (p10 & 0xffffffffull);
+  *lo_out = (p00 & 0xffffffffull) | (mid << 32);
+  *hi_out = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+}
+
+i128 __muloti4(i128 a, i128 b, int* overflow) {
+  u128 ua = (u128)a;
+  u128 ub = (u128)b;
+  if (ua == 0 || ub == 0) {
+    *overflow = 0;
+    return 0;
+  }
+  bool neg_a = (u128_hi(ua) >> 63) != 0u;
+  bool neg_b = (u128_hi(ub) >> 63) != 0u;
+  u128 mag_a = neg_a ? ((u128)0 - ua) : ua;
+  u128 mag_b = neg_b ? ((u128)0 - ub) : ub;
+
+  uint64_t alo = u128_lo(mag_a);
+  uint64_t ahi = u128_hi(mag_a);
+  uint64_t blo = u128_lo(mag_b);
+  uint64_t bhi = u128_hi(mag_b);
+
+  uint64_t p0_hi = 0, p0_lo = 0;
+  uint64_t p1_hi = 0, p1_lo = 0;
+  uint64_t p2_hi = 0, p2_lo = 0;
+  umul64_full(alo, blo, &p0_hi, &p0_lo);
+  umul64_full(alo, bhi, &p1_hi, &p1_lo);
+  umul64_full(ahi, blo, &p2_hi, &p2_lo);
+
+  uint64_t w1 = p0_hi + p1_lo;
+  uint64_t c1 = (w1 < p0_hi) ? 1ull : 0ull;
+  uint64_t w1b = w1 + p2_lo;
+  uint64_t c2 = (w1b < w1) ? 1ull : 0ull;
+  uint64_t res_lo = p0_lo;
+  uint64_t res_hi = w1b;
+
+  bool hi_nonzero = (ahi != 0u && bhi != 0u) || (p1_hi != 0u) || (p2_hi != 0u) || (c1 != 0u) || (c2 != 0u);
+  bool neg_res = (neg_a != neg_b);
+  bool ov = hi_nonzero;
+  if (!ov) {
+    if (!neg_res) {
+      ov = (res_hi >> 63) != 0u;
+    } else {
+      ov = (res_hi > (1ull << 63)) || (res_hi == (1ull << 63) && res_lo != 0u);
+    }
+  }
+  *overflow = ov ? 1 : 0;
+
+  u128 prod = make_u128(res_hi, res_lo);
+  if (neg_res)
+    prod = (u128)0 - prod;
+  return (i128)prod;
+}

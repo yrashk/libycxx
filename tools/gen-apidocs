@@ -47,6 +47,7 @@ BUILD = REPO / 'build' / 'apidocs'
 # Public extensions have no std-module export or working-draft entry. List their top-level API;
 # MrDocs extracts the declarations, members and documentation from the headers.
 EXTENSION_API = {
+    'ycxx/cstring.hpp': ['ycxx::memset_up_to'],
     'ycxx/functional.hpp': ['ycxx::inplace_function', 'ycxx::uses_inline_storage', 'ycxx::uses_inline_storage_v'],
 }
 

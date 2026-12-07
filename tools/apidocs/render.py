@@ -356,11 +356,26 @@ def resolve(pages, draft, public, users):
 # ---------------------------------------------------------------------------------------------
 # Page assembly
 
+EXTENSION_GUIDES = {
+    'ycxx/cstring.hpp': ('MEMSET_UP_TO.md', 'Bounded byte fill'),
+    'ycxx/functional.hpp': ('FUNCTION_STORAGE.md', 'Callable storage and allocation guarantees'),
+}
+
+
+def extension_guide(header):
+    guide = EXTENSION_GUIDES.get(header)
+    if guide:
+        path, title = guide
+        return f'<a href="https://github.com/yrashk/libycxx/blob/main/docs/{path}">{title}</a>'
+    return ''
+
+
 def facts(pg, cpp, draft):
     rows = []
     if pg.q == 'ycxx' or pg.q.startswith('ycxx::'):
         rows.append(('Status', 'libycxx extension; include its header (not exported by <code>import std;</code>)'))
-        rows.append(('Guide', '<a href="https://github.com/yrashk/libycxx/blob/main/docs/FUNCTION_STORAGE.md">Callable storage and allocation guarantees</a>'))
+        if guide := extension_guide(pg.header):
+            rows.append(('Guide', guide))
     if pg.header:
         more = ''
         if len(pg.headers) > 1:
@@ -748,8 +763,9 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
                 '<dl class="facts ref-facts">',
                 f'<div><dt>Include</dt><dd>{include}</dd></div>']
         if extension:
-            body.append('<div><dt>Status</dt><dd>libycxx extension; not part of the C++ standard</dd></div>'
-                        '<div><dt>Guide</dt><dd><a href="https://github.com/yrashk/libycxx/blob/main/docs/FUNCTION_STORAGE.md">Callable storage and allocation guarantees</a></dd></div>')
+            body.append('<div><dt>Status</dt><dd>libycxx extension; not part of the C++ standard</dd></div>')
+            if guide := extension_guide(h):
+                body.append(f'<div><dt>Guide</dt><dd>{guide}</dd></div>')
         if sec:
             body.append(f'<div><dt>Draft</dt><dd><a href="https://eel.is/c++draft/{sec}" rel="noopener">[{sec}]</a></dd></div>')
         hp = cppref.header_page(h) if cppref is not None else None

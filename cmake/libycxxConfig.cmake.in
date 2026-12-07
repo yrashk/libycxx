@@ -8,7 +8,7 @@
 #   ycxx::headers  the headers only (-nostdinc++ and C++26 included)
 #   ycxx::core     libycxx.a; ycxx::abi: libycxx-abi.a, the Itanium C++ ABI runtime (static)
 #   ycxx::shared_library, ycxx::nonshared   libycxx.so.0.<minor> and libycxx_nonshared.a (shared)
-#   ycxx::modules  the std and std.compat modules for ycxx::ycxx; ycxx::shared_modules for
+#   ycxx::modules  std, std.compat and ycxx.extensions for ycxx::ycxx; ycxx::shared_modules for
 #                  ycxx::shared when both kinds are built
 @PACKAGE_INIT@
 
@@ -72,7 +72,7 @@ unset(_ycxx_t)
 unset(_ycxx_gcc_dir)
 unset(_ycxx_opts)
 
-# ycxx::modules: the importing project compiles the interface units of std and std.compat with
+# ycxx::modules: the importing project compiles the interface units with
 # the options exported for them, which lack the headers' directory (CMakeLists.txt, YCXX_MODULES).
 foreach(_ycxx_t ycxx::modules ycxx::shared_modules)
   if(TARGET ${_ycxx_t})

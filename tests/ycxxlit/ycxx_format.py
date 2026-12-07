@@ -63,13 +63,13 @@ Optional directives:
                                           is reported UNSUPPORTED with that reason: for what only
                                           the running program can find out, such as a named locale
                                           the C library lacks (support/named_locale.hpp)
-  // MODULES: std [std.compat]      the test imports the standard library modules ([std.modules]):
+  // MODULES: <names>              the test imports the standard or extension modules:
                                           they are built for this compiler and the test's flags
                                           (tests/ycxxlit/stdmodules.py, tools/ycxx-modules; cached)
                                           and the test is compiled with --std-modules. UNSUPPORTED,
                                           with the compiler's reason, when the compiler cannot build
                                           a module interface unit with these flags; a failure to
-                                          build std or std.compat is a FAIL
+                                          build the modules is a FAIL
   // EXPECT-TERMINATE[: <regex>]   (*.pass.cpp only) the program must end abnormally, killed by
                                           SIGABRT, SIGTRAP or SIGILL (what abort() and
                                           __builtin_trap() raise: a hardened precondition's
@@ -234,9 +234,11 @@ class YcxxFormat(lit.formats.FileBasedTest):
             return lit.Test.Result(lit.Test.FAIL, 'EXPECT-TERMINATE applies only to *.pass.cpp tests')
         modules = [n for m in MODULES.finditer(src) for n in m.group(1).split()]
         if modules:
-            bad = [n for n in modules if n not in ('std', 'std.compat')]
+            supported = ('std', 'std.compat', 'ycxx.extensions', 'ycxx.extensions.cstring', 'ycxx.extensions.functional')
+            bad = [n for n in modules if n not in supported]
             if bad:
-                return lit.Test.Result(lit.Test.FAIL, f'MODULES: unknown module(s) {" ".join(bad)} (std, std.compat)')
+                return lit.Test.Result(lit.Test.FAIL,
+                                       f'MODULES: unknown module(s) {" ".join(bad)} ({", ".join(supported)})')
             if os.path.basename(self.wrapper) != 'ycxx-cxx':
                 return lit.Test.Result(lit.Test.UNSUPPORTED, 'MODULES: libycxx\'s modules, not built for the '
                                        f'reference library ({os.path.basename(self.wrapper)})')
@@ -244,7 +246,7 @@ class YcxxFormat(lit.formats.FileBasedTest):
             if status == 'unsupported':
                 return lit.Test.Result(lit.Test.UNSUPPORTED, out)
             if status == 'fail':
-                return lit.Test.Result(lit.Test.FAIL, 'building the standard library modules failed\n' + out)
+                return lit.Test.Result(lit.Test.FAIL, 'building the libycxx modules failed\n' + out)
             # Every compile of the test (FILES, ARCHIVE, SHARED too) may import them.
             flags = ['--std-modules=' + mdir] + flags
         tmp = tempfile.mkdtemp(prefix=name + '.', dir=exec_dir)

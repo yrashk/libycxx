@@ -1,4 +1,4 @@
-# `import std;` and `import std.compat;` with libycxx's modules (ycxx::modules). Needs CMake >= 3.28
+# The standard library and extension modules (ycxx::modules). Needs CMake >= 3.28
 # and a Ninja generator (C++20 module scanning):
 #   cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-23 -DCMAKE_PREFIX_PATH=<libycxx install prefix>
 # or, with libycxx built as part of the project:

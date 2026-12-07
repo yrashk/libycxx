@@ -1,6 +1,8 @@
-// A small program using libycxx through the standard library modules ([std.modules]): no
-// #include at all. Prints "libycxx example: ok" and returns 0 when every check holds.
+// A small program using the standard library and libycxx extensions through named modules.
+// Prints "libycxx example: ok" and returns 0 when every check holds.
 import std.compat; // std, and the C library's names in the global namespace
+import ycxx.extensions.cstring;
+import ycxx.extensions.functional;
 
 int main() {
   std::vector<std::string> words{"modules", "import", "std"};
@@ -10,6 +12,10 @@ int main() {
   for (const auto& w : words)
     lengths[w] = ::strlen(w.c_str());
   bool ok = joined == R"(["import", "modules", "std"])" && lengths.at("modules") == 7;
+  ycxx::inplace_function<char()> fill_byte = [] { return '*'; };
+  char filled[32]{};
+  ycxx::memset_up_to<32>(filled, fill_byte(), lengths.at("modules") % sizeof filled);
+  ok = ok && std::string_view(filled) == "*******";
   try {
     (void)words.at(9);
     ok = false;

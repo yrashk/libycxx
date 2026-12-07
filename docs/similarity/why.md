@@ -1,7 +1,9 @@
 ## Why this exists
 
-- libycxx was written by AI agents (Claude, directed by the author) from the C++ working draft,
-  without access to other standard libraries' sources during development.
+- libycxx is written by AI coding agents directed by the author, from the C++ working draft,
+  without access to other standard libraries' sources during development. The agents are
+  whichever frontier agents deliver results: so far Claude (Opus, Fable), Codex (Sol, Astra) and
+  Gemini (Nano, Carbon).
 - The models behind those agents were trained on large amounts of public code that very likely
   includes libstdc++, libc++ and the MSVC STL. Not having the sources open does not by itself show
   that the result is independent: memorised code could resurface without anyone looking at a

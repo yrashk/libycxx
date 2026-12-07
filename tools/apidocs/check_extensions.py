@@ -24,20 +24,25 @@ def check(api):
     search = json.loads((api / 'search.json').read_text())
     nav = json.loads((api / 'nav.json').read_text())
     extensions = {
-        'ycxx/cstring.hpp': ('ycxx::memset_up_to',),
-        'ycxx/functional.hpp': ('ycxx::inplace_function', 'ycxx::uses_inline_storage', 'ycxx::uses_inline_storage_v'),
+        'ycxx/cstring.hpp': ('ycxx.extensions.cstring', ('ycxx::memset_up_to',)),
+        'ycxx/functional.hpp': ('ycxx.extensions.functional',
+                                ('ycxx::inplace_function', 'ycxx::uses_inline_storage', 'ycxx::uses_inline_storage_v')),
     }
     entries = {entry[0]: entry for entry in search}
     headers = []
-    for include, names in extensions.items():
+    for include, (module, names) in extensions.items():
         indexed = {entry[0] for entry in nav['headers'][include]}
+        import_html = f'<code>import {module};</code>'
         for name in names:
             assert name in entries and name in indexed, f'{name}: missing from search/header navigation'
             page = (api / entries[name][2]).read_text()
             assert 'libycxx extension' in page, f'{name}: missing extension status'
             assert include in page, f'{name}: missing include header'
+            assert import_html in page, f'{name}: missing named import'
         header = api / f'headers/{include}.html'
-        assert 'or <code>import std;</code>' not in header.read_text(), 'extension incorrectly advertised in std module'
+        header_page = header.read_text()
+        assert 'or <code>import std;</code>' not in header_page, 'extension incorrectly advertised in std module'
+        assert import_html in header_page, f'{include}: missing named import'
         headers.append(header)
     bounded_fill = (api / entries['ycxx::memset_up_to'][2]).read_text()
     for text in ('Description', 'Template parameters', '<h2>Parameters</h2>', 'Return value',
@@ -70,7 +75,7 @@ def check(api):
             target = (path.parent / href.split('#')[0]).resolve()
             assert target.exists(), f'{path}: broken local link: {href}'
             count += 1
-    count_apis = sum(len(names) for names in extensions.values())
+    count_apis = sum(len(names) for _, names in extensions.values())
     print(f'extension API docs: {count_apis} APIs, documented/searchable members, {len(paths)} pages, {count} local links checked')
 
 

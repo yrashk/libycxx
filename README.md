@@ -185,11 +185,12 @@ sanitizers, failure categories, and CI.
 libycxx also provides [callable-storage extensions](docs/FUNCTION_STORAGE.md):
 `ycxx::uses_inline_storage_v` checks an owning wrapper's storage policy, and
 `ycxx::inplace_function` provides configurable inline capacity with no wrapper heap allocation.
-Include `<ycxx/functional.hpp>`; these APIs are listed in the generated API reference too.
+Include `<ycxx/functional.hpp>` or use `import ycxx.extensions.functional;`.
 
-`<ycxx/cstring.hpp>` provides `ycxx::memset_up_to<Limit>(dst, byte, count)` for short runtime
-fills. The [bounded byte-fill guide](docs/MEMSET_UP_TO.md) covers the contract, choosing a
-hint, and what each target can accelerate.
+`ycxx::memset_up_to<Limit>(dst, byte, count)` is available through `import ycxx.extensions.cstring;`
+or `<ycxx/cstring.hpp>`. The [bounded byte-fill guide](docs/MEMSET_UP_TO.md) covers the
+contract, choosing a hint, and what each target can accelerate. Use
+[`import ycxx.extensions;`](docs/USAGE.md#libycxx-extensions) for both groups of extensions.
 
 | I want to… | Read |
 | --- | --- |

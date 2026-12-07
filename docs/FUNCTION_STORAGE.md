@@ -2,8 +2,9 @@
 
 libycxx's owning standard function wrappers use a small inline buffer to avoid allocating
 the closure itself. `<ycxx/functional.hpp>` adds two **libycxx extensions**: a storage-policy
-query and a configurable fixed-capacity wrapper. Both are in namespace `ycxx`, require an
-explicit header include, and are **not exported by `import std;`**.
+query and a configurable fixed-capacity wrapper. Both are in namespace `ycxx`. Include
+`<ycxx/functional.hpp>` or write `import ycxx.extensions.functional;`.
+[Module setup](USAGE.md#libycxx-extensions)
 
 The [generated API reference](https://libycxx.org/api/headers/ycxx/functional.hpp.html) lists their
 declarations, constraints and member documentation.

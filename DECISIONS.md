@@ -354,7 +354,7 @@ tooling.
   `ycxx::inplace_function<Signature, Capacity, Alignment>` with compile-time rejection rather
   than heap fallback. These are explicit opt-in public extensions (namespace `ycxx`, inline ABI
   namespace `__y1`), documented in `docs/FUNCTION_STORAGE.md` and generated API pages. They are
-  not added to standard headers or `import std;`. Their tests are under `tests/ycxx/extensions`,
+  available through their headers and `import ycxx.extensions;` (§16). Their tests are under `tests/ycxx/extensions`,
   outside the standard's pure conformance claims, and are disabled for reference-library runs.
 - **`<string>` is core; its C-library parts live in the hosted runtime.** `basic_string` needs
   only an allocator, so it is defined in core (`ycxx/core/basic_string.hpp`), constexpr, with
@@ -1788,6 +1788,11 @@ stops at the `#error`.
   are exported by std ([std.modules]/2). Rejected: defining the library in the module purview
   (one source of truth with the headers would need a header per declaration's attachment, and
   mixing `#include` and `import` would give entities two attachments).
+- **Public extensions use independent named modules.** `ycxx.extensions.cstring` and
+  `ycxx.extensions.functional` each include their matching header in the global module
+  fragment and re-export its public names in the inline ABI namespace. `ycxx.extensions`
+  re-exports both. Both delivery paths below carry all three alongside `std` and `std.compat`.
+  The byte-fill fast path uses the target flags of the `ycxx.extensions.cstring` interface build.
 - **The export lists are generated, never edited.** `tools/gen_std_module.py` reads them from
   the headers through the compilers: Clang's AST dump of one translation unit including every
   header gives every declaration in namespace std and its standard nested namespaces (classes,

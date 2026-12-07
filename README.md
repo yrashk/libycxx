@@ -214,14 +214,16 @@ attributed in the generated documentation and similarity analysis.
 
 ## How it was written
 
-libycxx was implemented by AI agents (Claude, directed by the author) from the C++ working
-draft, WG21 papers, POSIX and the Itanium C++ ABI. During development the agents had no access
-to the sources or headers of other standard libraries or C++ runtimes (libstdc++, libc++, the
-MSVC STL, libsupc++, libc++abi, libcxxrt) or of glibc, and did not read their generated code.
-Reading the machine code compiled from them is allowed only to diagnose a measured performance
-gap on one benchmark function; each reading is logged on its issue, and nothing is copied.
-The libc++ and libstdc++ test suites are run unmodified as external oracles: their *test* files
-were read to triage failures, and none is copied into this repository.
+libycxx is implemented by AI coding agents directed by the author. It uses whichever frontier
+agents deliver results; so far these are Claude (Opus, Fable), Codex (Sol, Astra) and Gemini
+(Nano, Carbon). The agents work from the C++ working draft, WG21 papers, POSIX and the Itanium
+C++ ABI. During development the agents have no access to the sources or headers of other
+standard libraries or C++ runtimes (libstdc++, libc++, the MSVC STL, libsupc++, libc++abi,
+libcxxrt) or of glibc, and do not read their generated code. Reading the machine code compiled
+from them is allowed only to diagnose a measured performance gap on one benchmark function; each
+reading is logged on its issue, and nothing is copied. The libc++ and libstdc++ test suites are
+run unmodified as external oracles: their *test* files are read to triage failures, and none is
+copied into this repository.
 
 This is not a clean-room claim in the legal sense. The models the agents run on were trained on
 public code that very likely includes those libraries, so no separation from them can be shown,

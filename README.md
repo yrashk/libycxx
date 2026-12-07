@@ -187,6 +187,10 @@ libycxx also provides [callable-storage extensions](docs/FUNCTION_STORAGE.md):
 `ycxx::inplace_function` provides configurable inline capacity with no wrapper heap allocation.
 Include `<ycxx/functional.hpp>`; these APIs are listed in the generated API reference too.
 
+`<ycxx/cstring.hpp>` provides `ycxx::memset_up_to<Limit>(dst, byte, count)` for short runtime
+fills. The [bounded byte-fill guide](docs/MEMSET_UP_TO.md) covers the contract, choosing a
+hint, and what each target can accelerate.
+
 | I want to… | Read |
 | --- | --- |
 | Try my first program | [Quick start](examples/quickstart/README.md) |

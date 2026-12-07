@@ -76,6 +76,21 @@
 {{/each}}
 </dl></section>
 {{/if}}
+{{#if symbol.doc.params}}
+<section class="ref-sec ref-doc"><h2>Parameters</h2>
+<dl class="facts">
+{{#each symbol.doc.params}}
+<div><dt><code>{{name}}</code></dt><dd>{{#each children}}{{> doc/inline . }}{{/each}}</dd></div>
+{{/each}}
+</dl></section>
+{{/if}}
+{{#if symbol.doc.returns}}
+<section class="ref-sec ref-doc"><h2>Return value</h2>
+{{#each symbol.doc.returns}}
+<p>{{#each children}}{{> doc/inline . }}{{/each}}</p>
+{{/each}}
+</section>
+{{/if}}
 {{#if symbol.doc.exceptions}}
 <section class="ref-sec ref-doc"><h2>Exceptions</h2>
 <dl class="facts">

@@ -124,7 +124,36 @@ elif [ $link = 1 ]; then
   libc=
   if [ -n "$wasi_crt" ]; then
     stdlib_flag=-nostdlib
-    entry_flag=-Wl,--entry=_start
+    has_entry=0
+    exec_model=command
+    next_xlinker=0
+    for a in "$@"; do
+      if [ $next_xlinker = 1 ]; then
+        next_xlinker=0
+        case $a in
+          --no-entry|--entry=*|--entry|-e=*|-e) has_entry=1 ;;
+        esac
+        continue
+      fi
+      case $a in
+        -Xlinker) next_xlinker=1 ;;
+        -nostartfiles|-e|-e=*) has_entry=1 ;;
+        -mexec-model=reactor) exec_model=reactor ;;
+        -mexec-model=command) exec_model=command ;;
+        -Wl,*)
+          wl=${a#-Wl,}
+          case ",$wl," in
+            *,--no-entry,*|*,--entry=*,*|*,--entry,*|*,-e=*,*|*,-e,*) has_entry=1 ;;
+          esac ;;
+      esac
+    done
+    if [ $has_entry = 1 ]; then
+      entry_flag=
+    elif [ $exec_model = reactor ]; then
+      entry_flag=-Wl,--entry=_initialize
+    else
+      entry_flag=-Wl,--entry=_start
+    fi
   elif [ -n "$builtins" ]; then
     nodefaultlibs=-nodefaultlibs
     [ -n "$libm" ] && libc=-lc

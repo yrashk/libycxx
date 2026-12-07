@@ -268,4 +268,63 @@ grep -q "main" "$out/no_main.err" ||
   fail "no_main: link error did not mention main: $(cat "$out/no_main.err")"
 pass=$((pass + 1))
 
+echo "==> WASI reactor (-mexec-model=reactor), --no-entry, custom --entry, and direct wasm-ld"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings -mexec-model=reactor \
+  "$repo/tests/wasm64/reactor_ctor.cpp" -o "$out/reactor_cxx.wasm"
+"$validate" --enable-memory64 "$out/reactor_cxx.wasm"
+val=$("$wt" -W memory64=y --invoke get_val "$out/reactor_cxx.wasm")
+[ "$val" = 58 ] || fail "reactor_cxx (-W memory64=y): expected 58, got '$val'"
+val=$("$wt" --invoke get_val "$out/reactor_cxx.wasm")
+[ "$val" = 58 ] || fail "reactor_cxx (default): expected 58, got '$val'"
+
+if command -v wat2wasm >/dev/null 2>&1; then
+  cat >"$out/double_init.wat" <<'EOF'
+(module
+  (import "r" "_initialize" (func $init))
+  (func (export "trigger")
+    call $init
+    call $init))
+EOF
+  wat2wasm "$out/double_init.wat" -o "$out/double_init.wasm"
+  set +e
+  "$wt" --preload "r=$out/reactor_cxx.wasm" --invoke trigger "$out/double_init.wasm" \
+    >"$out/double_init.out" 2>"$out/double_init.err"
+  rc=$?
+  set -e
+  [ "$rc" != 0 ] || fail "reactor_cxx double _initialize unexpectedly succeeded"
+  grep -Fq 'wasm trap: wasm `unreachable` instruction executed' "$out/double_init.err" ||
+    fail "reactor_cxx double _initialize did not trap with unreachable: $(cat "$out/double_init.err")"
+fi
+
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings -Wl,--no-entry \
+  "$repo/tests/wasm64/reactor_ctor.cpp" -o "$out/no_entry_cxx.wasm"
+"$validate" --enable-memory64 "$out/no_entry_cxx.wasm"
+val=$("$wt" --invoke get_val "$out/no_entry_cxx.wasm")
+[ "$val" = 58 ] || fail "no_entry_cxx: expected 58, got '$val'"
+
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings -Wl,--entry=my_entry \
+  "$repo/tests/wasm64/custom_entry.cpp" -o "$out/custom_entry_cxx.wasm"
+"$validate" --enable-memory64 "$out/custom_entry_cxx.wasm"
+val=$("$wt" --invoke ping "$out/custom_entry_cxx.wasm")
+[ "$val" = 77 ] || fail "custom_entry_cxx: expected 77, got '$val'"
+
+"$cc" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings -mexec-model=reactor \
+  "$repo/tests/wasm64/c_reactor.c" -o "$out/reactor_c.wasm"
+"$validate" --enable-memory64 "$out/reactor_c.wasm"
+val=$("$wt" --invoke c_ping "$out/reactor_c.wasm")
+[ "$val" = 88 ] || fail "reactor_c: expected 88, got '$val'"
+
+wasm_ld_bin=wasm-ld-23
+if ! command -v "$wasm_ld_bin" >/dev/null 2>&1; then
+  wasm_ld_bin=wasm-ld
+fi
+"$cxx" -O2 -Wall -Wextra -Werror -c "$repo/tests/wasm64/reactor_ctor.cpp" -o "$out/reactor_direct.o"
+"$wasm_ld_bin" -m wasm64 --entry=_initialize --fatal-warnings \
+  -L"$build_dir" "$out/reactor_direct.o" -u __ycxx_allocation_table_anchor \
+  -lycxx -lycxx-abi -lycxx-wasi-crt -o "$out/reactor_direct.wasm"
+"$validate" --enable-memory64 "$out/reactor_direct.wasm"
+val=$("$wt" --invoke get_val "$out/reactor_direct.wasm")
+[ "$val" = 58 ] || fail "reactor_direct: expected 58, got '$val'"
+pass=$((pass + 1))
+
 echo "wasm64-wasip1 suite: $pass/$pass checks passed (wasm-validate --enable-memory64 + wasmtime -W memory64=y + default wasmtime)"

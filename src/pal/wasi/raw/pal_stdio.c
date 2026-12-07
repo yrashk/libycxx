@@ -970,6 +970,8 @@ static void vformat_to_sink(struct fmt_sink* sk, const char* fmt, va_list ap) {
         prec = va_arg(ap, int);
         if (prec < 0)
           prec = -1;
+        else if (prec > 1000000)
+          prec = 1000000;
         ++fmt;
       } else {
         prec = 0;

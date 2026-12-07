@@ -201,7 +201,37 @@ done
 link=1
 for a in "$@"; do case $a in -c|-S|-E|-fsyntax-only|-M|-MM|--precompile) link=0 ;; esac; done
 if [ $link = 1 ]; then
-  exec ${YCXX_CC:-'@CMAKE_C_COMPILER@'}@c_extra@ -ffreestanding -nostdinc -isystem '@_ycxx_c_compiler_include@' "$@" -nostdlib -Wl,--entry=_start "$libdir/libycxx-wasi-crt.a"
+  has_entry=0
+  exec_model=command
+  next_xlinker=0
+  for a in "$@"; do
+    if [ $next_xlinker = 1 ]; then
+      next_xlinker=0
+      case $a in
+        --no-entry|--entry=*|--entry|-e=*|-e) has_entry=1 ;;
+      esac
+      continue
+    fi
+    case $a in
+      -Xlinker) next_xlinker=1 ;;
+      -nostartfiles|-e|-e=*) has_entry=1 ;;
+      -mexec-model=reactor) exec_model=reactor ;;
+      -mexec-model=command) exec_model=command ;;
+      -Wl,*)
+        wl=${a#-Wl,}
+        case ",$wl," in
+          *,--no-entry,*|*,--entry=*,*|*,--entry,*|*,-e=*,*|*,-e,*) has_entry=1 ;;
+        esac ;;
+    esac
+  done
+  if [ $has_entry = 1 ]; then
+    entry_flag=
+  elif [ $exec_model = reactor ]; then
+    entry_flag=-Wl,--entry=_initialize
+  else
+    entry_flag=-Wl,--entry=_start
+  fi
+  exec ${YCXX_CC:-'@CMAKE_C_COMPILER@'}@c_extra@ -ffreestanding -nostdinc -isystem '@_ycxx_c_compiler_include@' "$@" -nostdlib $entry_flag "$libdir/libycxx-wasi-crt.a"
 fi
 exec ${YCXX_CC:-'@CMAKE_C_COMPILER@'}@c_extra@ -ffreestanding -nostdinc -isystem '@_ycxx_c_compiler_include@' "$@"
 ]=])
@@ -352,7 +382,7 @@ ${scan}${osx}${wasm_tc}")
   set(pc_stdlib "-nostdlib++")
   set(pc_wasi_crt "")
   if(wasi_raw)
-    set(pc_stdlib "-nostdlib -Wl,--entry=_start")
+    set(pc_stdlib "-nostdlib")
     if(YCXX_STATIC)
       set(pc_wasi_crt " \${libdir}/libycxx-wasi-crt.a")
     endif()

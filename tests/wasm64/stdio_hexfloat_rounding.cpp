@@ -74,5 +74,10 @@ int main() {
   if (!expect_str(buf, "2e+00|4e+00|0.2|0.8"))
     return 10;
 
+  // Dynamic * precision INT_MAX clamp (must not trigger signed overflow in prec + 1)
+  int n_big = std::snprintf(buf, 12, "%.*e", std::numeric_limits<int>::max(), 1.5);
+  if (n_big != 1000006 || !expect_str(buf, "1.500000000"))
+    return 11;
+
   return 0;
 }

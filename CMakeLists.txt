@@ -495,6 +495,7 @@ if(YCXX_STATIC)
   if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
     add_library(ycxx_wasi_crt STATIC
       src/pal/wasi/raw/crt_start.c
+      src/pal/wasi/raw/crt_reactor.c
       src/pal/wasi/raw/crt_main_void.c
       src/pal/wasi/raw/crt_main_cxx_void.c
       src/pal/wasi/raw/crt_main_argc_argv.c
@@ -797,7 +798,7 @@ function(_ycxx_consumer_target target linkage)
   # -shared-libgcc: one unwinder per process. glibc's pthread_exit/pthread_cancel unwind through
   # libgcc_s.so; a second, static copy (libgcc_eh) used by the personality routine would abort.
   if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
-    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib> LINKER:--entry=_start)
+    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib>)
   else()
     target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib++>
                         $<$<AND:$<LINK_LANGUAGE:CXX>,$<PLATFORM_ID:Linux>>:-shared-libgcc>)

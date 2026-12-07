@@ -391,6 +391,17 @@ namespace __cfg {
 inline constexpr bool __compiler_ycxx = _YCXX_COMPILER_YCXX;
 inline constexpr bool __compiler_clang = _YCXX_COMPILER_CLANG;
 inline constexpr bool __compiler_gcc = _YCXX_COMPILER_GCC;
+// Native masked byte stores for the bounded-fill extension.
+#if defined(__AVX512BW__) && __has_builtin(__builtin_ia32_storedquqi512_mask)
+inline constexpr bool __byte_fill_avx512bw = true;
+#else
+inline constexpr bool __byte_fill_avx512bw = false;
+#endif
+#if defined(__AVX512VL__) && __has_builtin(__builtin_ia32_storedquqi128_mask) && __has_builtin(__builtin_ia32_storedquqi256_mask)
+inline constexpr bool __byte_fill_avx512vl = __byte_fill_avx512bw;
+#else
+inline constexpr bool __byte_fill_avx512vl = false;
+#endif
 // Whether a constant evaluation can evaluate a throw expression at all (P3068's core-language
 // part; GCC 16 can, also under -fno-exceptions, where none is ever reached; Clang 23 cannot).
 // Where it cannot, a function about to throw calls a non-constexpr function first, whose name the

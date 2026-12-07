@@ -2,7 +2,7 @@
 include-graph check, the freestanding check and STATUS.md."""
 
 # Opt-in public extensions: checked as core, but excluded from the std module's header list.
-CORE_EXTENSIONS = ["ycxx/functional.hpp"]
+CORE_EXTENSIONS = ["ycxx/cstring.hpp", "ycxx/functional.hpp"]
 
 CORE = [
     "array", "bit", "cassert", "charconv", "stdfloat", "functional", "iterator", "tuple", "cfloat", "climits", "compare", "concepts", "coroutine", "cstddef", "cstdint",

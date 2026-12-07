@@ -1,5 +1,43 @@
 # Benchmark results: libycxx vs libstdc++ and libc++
 
+## Bounded byte fill
+
+`bench/experiments/memset.cpp` compares `ycxx::memset_up_to` with `std::memset` in the same
+executable. It replays runtime lengths and independently varied destination offsets into a
+64 KiB buffer. Each sample starts at a different offset in the input table. Reproduce a run
+with `tools/ycxx-cxx gcc -O2 -march=native bench/experiments/memset.cpp -o build/memset-bench`
+and `build/memset-bench`. Use `clang` in place of `gcc` for the Clang build.
+
+Linux on an AMD EPYC 9V45, GCC 16.2 and Clang 23.1.6, `-O2 -march=native`. Timings are
+ns/fill, from three runs pinned to the same core with nine samples per run. Each column reports
+the median of the three run medians. The fill byte is constant except where marked.
+
+| Runtime lengths | GCC std / bounded | Speedup | Clang std / bounded | Speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Uniform 1–16 | 1.93 / 0.94 | 2.05× | 1.57 / 0.79 | 1.98× |
+| Uniform 1–32 | 1.85 / 1.07 | 1.72× | 1.58 / 0.84 | 1.88× |
+| Uniform 1–64 | 1.94 / 1.37 | 1.42× | 1.69 / 1.00 | 1.69× |
+| Uniform 1–65, hint 65 | 2.06 / 1.73 | 1.19× | 1.97 / 1.33 | 1.48× |
+| Uniform 1–65, hint 64 | 2.03 / 1.37 | 1.48× | 1.79 / 1.05 | 1.70× |
+| Uniform 1–128 | 3.17 / 1.68 | 1.89× | 2.96 / 1.36 | 2.17× |
+| Uniform 1–128, runtime byte | 2.98 / 1.45 | 2.05× | 2.91 / 1.59 | 1.84× |
+| 90% length 64, runtime byte, hint 64 | 2.18 / 1.23 | 1.77× | 1.93 / 0.99 | 1.95× |
+| Uniform 1–1024, hint 128 | 6.54 / 6.31 | 1.04× | 5.93 / 5.78 | 1.03× |
+
+With `-O3 -march=native`, uniform 1–128 with a constant byte was 1.91× faster on GCC and
+2.17× on Clang. The 1–1024 run was within 4% of `std::memset` at both optimization levels.
+Generic x86-64 uses the same builtin as a normal fill plus the zero-length check. In that
+build, uniform 1–128 with a constant byte was within 3% of `std::memset` on both compilers.
+Performance measurements are specific to this CPU and toolchain.
+
+Fixed-block decomposition and exact-size dispatch lost to the normal fill on uniform short
+lengths. The portable three-store variant only beat the normal fill on Clang at 1–128 and
+lost on both compilers up to 64. On the native build, `rep stosb`, byte compress stores, and
+two independently generated masks were slower than splitting the range into halves with a
+shared mask. Disassembly of the extension's 128-byte path showed one fill-byte broadcast,
+one mask computation, and two masked stores on both compilers. Software CPU samples for
+the inlined implementation concentrated around the stores. Hardware counters were unavailable.
+
 ## Function-wrapper SBO (2026-10-15)
 
 `bench/function_storage.cpp` compares closure construction and callback collections across

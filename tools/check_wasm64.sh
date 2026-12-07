@@ -108,6 +108,11 @@ echo "==> charconv (int/float/double/long double), int128 builtins, ranges, opti
 run_both_wasmtime core_charconv_ranges "$out/core_charconv_ranges.wasm"
 pass=$((pass + 1))
 
+echo "==> IEEE-754 binary128 (long double) and float/double <-> int128 builtins"
+"$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/float128_builtins.cpp" -o "$out/float128_builtins.wasm"
+run_both_wasmtime float128_builtins "$out/float128_builtins.wasm"
+pass=$((pass + 1))
+
 echo "==> RTTI, dynamic_cast, static-local, global ctors/dtors, atexit LIFO, argv"
 "$cxx" -O2 -Wall -Wextra -Werror -Wl,--fatal-warnings "$repo/tests/wasm64/abi_rtti_lifecycle.cpp" -o "$out/abi_rtti_lifecycle.wasm"
 "$validate" --enable-memory64 "$out/abi_rtti_lifecycle.wasm"

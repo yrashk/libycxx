@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>libycxx — an independent C++26 standard library</title>
-<meta name="description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux and macOS, with its own Itanium C++ ABI runtime, a freestanding core and import std.">
+<meta name="description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux, macOS, and WebAssembly (WASI), with its own Itanium C++ ABI runtime, a freestanding core and import std.">
 <meta name="color-scheme" content="light dark">
 <script>try{var q=new URLSearchParams(location.search),t=q.get("theme");if(t==="light"||t==="dark"||t==="system"){if(t==="system")localStorage.removeItem("theme");else localStorage.setItem("theme",t);q.delete("theme");q=q.toString();history.replaceState(history.state,"",location.pathname+(q?"?"+q:"")+location.hash)}t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta property="og:title" content="libycxx">
-<meta property="og:description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux and macOS, with its own Itanium C++ ABI runtime, a freestanding core and import std.">
+<meta property="og:description" content="libycxx is an independent C++26 standard library, implemented from the working draft, for the latest GCC and Clang on Linux, macOS, and WebAssembly (WASI), with its own Itanium C++ ABI runtime, a freestanding core and import std.">
 <meta property="og:url" content="https://libycxx.org/">
 <link rel="canonical" href="https://libycxx.org/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -102,7 +102,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 <aside class="side" aria-label="Contents">
 <nav class="fam" aria-label="Projects"><a href="https://ycxx.org/">ycxx</a><a href="index.html" aria-current="true">libycxx</a></nav>
 <a class="brand" href="#"><img src="assets/logo-mark.svg" width="28" height="28" alt="">libycxx</a>
-<div class="badges"><span class="badge">v0.1.0</span><span class="badge">C++26</span><span class="badge">GCC &amp; Clang</span><span class="badge">Linux &amp; macOS</span></div>
+<div class="badges"><span class="badge">v0.1.0</span><span class="badge">C++26</span><span class="badge">GCC · Clang · ycxx</span><span class="badge">Linux · macOS · Wasm</span></div>
 <nav><ul class="toc"><li><a href="#overview"><span>01</span>What it is</a></li><li><a href="#coverage"><span>02</span>What is implemented</a></li><li><a href="#approach"><span>03</span>How it is built</a></li><li><a href="#testing"><span>04</span>How it is tested</a></li><li><a href="#matrix"><span>05</span>Platform and compiler matrix</a></li><li><a href="#start"><span>06</span>Getting started</a></li><li><a href="#status"><span>07</span>Status and limitations</a></li><li><a href="api/index.html"><span>API</span>API reference</a></li><li><a href="similarity/index.html"><span>SIM</span>Similarity analysis</a></li></ul></nav>
 <div class="side-foot">
 <div class="theme-pick" role="group" aria-label="Colour theme"><button type="button" data-theme-pick="system" aria-pressed="true" aria-label="System theme" title="Follow the system"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg></button><button type="button" data-theme-pick="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.06 1.06M11.74 11.74l1.06 1.06M3.2 12.8l1.06-1.06M11.74 4.26l1.06-1.06"/></svg></button><button type="button" data-theme-pick="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1z"/></svg></button></div>
@@ -113,9 +113,9 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 <main>
 <p class="label">Spec sheet · libycxx 0.1.0</p>
 <h1>An independent C++26 standard library, <em>written from the draft</em></h1>
-<p class="lede">An independent C++26 standard library for GCC and Clang, implemented from the working draft, with its own Itanium C++ ABI runtime. Freestanding, hosted, and available through <code>import std;</code>.</p>
+<p class="lede">An independent C++26 standard library for GCC, Clang, and ycxx, implemented from the working draft, with its own Itanium C++ ABI runtime. Freestanding, hosted, and available through <code>import std;</code>.</p>
 <div class="sheet">
-<div class="cell"><dl class="facts"><div><dt>Standard</dt><dd>C++26 (the current working draft), C++26 only</dd></div><div><dt>Compilers</dt><dd>the latest GCC and Clang (<a href="#matrix">matrix</a>)</dd></div><div><dt>Platforms</dt><dd>Linux and macOS; bare-metal targets freestanding (<a href="#matrix">matrix</a>)</dd></div><div><dt>Layers</dt><dd>freestanding core · hosted library · platform abstraction layer</dd></div><div><dt>ABI runtime</dt><dd>its own: exceptions, RTTI, <code>dynamic_cast</code>, guards</dd></div><div><dt>Modules</dt><dd><code>import std;</code> and <code>import std.compat;</code></dd></div></dl></div>
+<div class="cell"><dl class="facts"><div><dt>Standard</dt><dd>C++26 (the current working draft), C++26 only</dd></div><div><dt>Compilers</dt><dd>the latest GCC, Clang, and ycxx (<a href="#matrix">matrix</a>)</dd></div><div><dt>Platforms</dt><dd>Linux, macOS, and WebAssembly (WASI Preview 1); freestanding on bare metal and <code>wasm32</code>/<code>wasm64</code> (<a href="#matrix">matrix</a>)</dd></div><div><dt>Layers</dt><dd>freestanding core · hosted library · platform abstraction layer</dd></div><div><dt>ABI runtime</dt><dd>its own: exceptions, RTTI, <code>dynamic_cast</code>, guards</dd></div><div><dt>Modules</dt><dd><code>import std;</code> and <code>import std.compat;</code></dd></div></dl></div>
 <div class="cell"><figure class="code"><figcaption>hello.cpp</figcaption><!-- snippet: examples/quickstart/hello.cpp --><pre><code class="lang-cpp"><span class="t-k">import</span> std;
 
 <span class="t-k">int</span> <span class="t-f">main</span>() {
@@ -164,8 +164,10 @@ These are libycxx extensions; their API pages document capacity, alignment and a
 <h3>Freestanding, hosted and modules</h3>
 <p>Every core header, every header with a freestanding subset and every header of the
 draft’s freestanding table compiles with <code>-ffreestanding</code> <code>-nostdlib</code> <code>-nostdinc</code>
-<code>-fno-exceptions</code> <code>-fno-rtti</code>; a smoke test links for <code>x86_64-unknown-none-elf</code> and
-<code>riscv64-unknown-elf</code>. An optional runtime archive, <code>ycxx::freestanding</code>,
+<code>-fno-exceptions</code> <code>-fno-rtti</code>; smoke tests link for <code>x86_64-unknown-none-elf</code>,
+<code>riscv64-unknown-elf</code>, <code>wasm32-unknown-unknown</code>, and <code>wasm64-unknown-unknown</code>
+(the WebAssembly modules are also validated with <code>wasm-validate</code> and executed under <code>wasmtime</code>).
+An optional runtime archive, <code>ycxx::freestanding</code>,
 supplies allocation, floating-point <code>&lt;charconv&gt;</code> and the atomic wait tables to
 programs without an operating system.</p>
 <p>The standard library modules <code>std</code> and <code>std.compat</code> are generated from
@@ -351,7 +353,7 @@ assistant.</p>
 </section><section id="matrix">
 <div class="sec-head"><span class="no">05</span><h2>Platform and compiler matrix</h2></div>
 
-<p class="lead">GCC 16.2 and Clang 23.1 on Linux and macOS; freestanding checks also cover bare-metal targets.</p>
+<p class="lead">GCC 16.2 and Clang 23.1 on Linux, macOS, and WebAssembly (WASI Preview 1); freestanding checks cover bare-metal ELF and WebAssembly targets.</p>
 <p>The matrix distinguishes recorded passes from untested configurations and known gaps, with dates and references to <a href="https://github.com/yrashk/libycxx/blob/HEAD/STATUS.md">STATUS.md</a>. Modules are tested on Linux only.</p>
 <details class="more"><summary>Full platform and compiler matrix</summary>
 <div class="table-wrap">
@@ -375,10 +377,20 @@ assistant.</p>
 <p class="note">Linux on aarch64 and other architectures: not built or tested. <span class="no" aria-label="not run">—</span> means not run.</p>
 <div class="table-wrap">
 <table class="data matrix">
+<caption>Hosted WebAssembly (WASI Preview 1)<sup>h</sup></caption>
+<thead><tr><th>Target</th><th>Compiler &amp; runtime</th><th>What is checked</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>wasm32-wasip1</code><small><code>YCXX_PAL=wasi</code>, <code>wasi-sysroot</code> 34.0, <code>-fno-exceptions</code></small></th><td>Clang 23.1, <code>wasm-ld</code>, <code>wasmtime</code> 48</td><td><span class="ok" aria-label="confirmed">✓</span> own suite: 2,196 pass, 0 fail (16 xfail); hardened <code>precondition/</code>: 67 pass, 0 fail</td></tr>
+<tr><th scope="row"><code>wasm64-wasip1</code><small>raw <code>wasi_snapshot_preview1</code> PAL + <code>libycxx-wasi-crt.a</code>, no C sysroot, <code>-fno-exceptions</code></small></th><td>Clang 23.1, <code>wasm-ld</code>, <code>wasmtime</code> 48 (Memory64)</td><td><span class="ok" aria-label="confirmed">✓</span> <code>tools/check_wasm64.sh</code>: allocator, containers, <code>std::print</code>/<code>std::format</code>, clocks, random, <code>&lt;charconv&gt;</code>, RTTI, lifecycle, and <code>ycxx-c++</code>/<code>ycxx-cc</code> wrappers</td></tr>
+</tbody></table>
+</div>
+<div class="table-wrap">
+<table class="data matrix">
 <caption>Freestanding and bare metal</caption>
 <thead><tr><th>Target</th><th>Compiler</th><th>What is checked</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>x86_64-unknown-none-elf</code>, <code>riscv64-unknown-elf</code></th><td>Clang 23.1</td><td><span class="ok" aria-label="confirmed">✓</span> every freestanding header compiles; the smoke test links</td></tr>
+<tr><th scope="row"><code>wasm32-unknown-unknown</code>, <code>wasm64-unknown-unknown</code></th><td>Clang 23.1</td><td><span class="ok" aria-label="confirmed">✓</span> every freestanding header compiles; smoke tests link, pass <code>wasm-validate</code>, and run under <code>wasmtime</code></td></tr>
 <tr><th scope="row">x86_64, freestanding</th><td>GCC 16.2</td><td><span class="ok" aria-label="confirmed">✓</span> every freestanding header compiles; the smoke test links</td></tr>
 <tr><th scope="row">Bare x86_64 kernel, Limine in QEMU 8.2</th><td>GCC 16.2, Clang 23.1</td><td><span class="ok" aria-label="confirmed">✓</span> boots and passes: containers, <code>std::print</code> and exceptions over the program’s own heap and console<sup>g</sup></td></tr>
 <tr><th scope="row">Darwin arm64 and x86_64</th><td>Clang 23.1</td><td>Cross-compiled only: every core header and the freestanding runtime compile for both Darwin targets</td></tr>
@@ -392,6 +404,7 @@ assistant.</p>
 <li id="fn-e"><sup>e</sup> ASan and TSan: whole own suite, 2026-10-06, no failures (GCC TSan with a GCC built with libsanitizer). The nightly ASan job also enables UBSan; STATUS.md records the ASan run.</li>
 <li id="fn-f"><sup>f</sup> The nightly workflow runs both external suites on macOS; STATUS.md records no macOS result yet, and named locales and <code>&lt;stacktrace&gt;</code> symbolization are less exercised there.</li>
 <li id="fn-g"><sup>g</sup> <code>examples/hosted-layers</code>, run by the CMake package test on Linux.</li>
+<li id="fn-h"><sup>h</sup> Single-threaded WASI Preview 1 (<code>-fno-exceptions</code>); WebAssembly exception handling and multithreaded WASI remain open (see <a href="https://github.com/yrashk/libycxx/blob/HEAD/STATUS.md#webassembly-wasi">STATUS.md</a>).</li>
 </ol>
 </details>
 
@@ -449,6 +462,8 @@ install handlers across each other.</p>
 <figure class="code"><figcaption>shell</figcaption><!-- snippet: examples/quickstart/README.md#3 --><pre><code class="lang-sh"><span class="t-f">cmake</span> <span class="t-a">-B</span> build <span class="t-a">-G</span> Ninja <span class="t-a">-DYCXX_SHARED=ON</span> <span class="t-a">-DYCXX_STATIC=OFF</span></code></pre></figure>
 <p>With an installation built with <code>-DYCXX_SHARED=ON</code>, link <code>ycxx::shared</code>
 instead of <code>ycxx::ycxx</code>.</p>
+<h3>WebAssembly (WASI Preview 1)</h3>
+<p>Build libycxx for <code>wasm32-wasip1</code> (with <code>wasi-sysroot</code>) or self-contained <code>wasm64-wasip1</code> (no C sysroot required) using <code>cmake/ycxx-wasm-toolchain.cmake</code> and <code>-DYCXX_PAL=wasi</code>, then run programs with the installed <code>ycxx-c++</code> wrapper or CMake package under <code>wasmtime</code>. See <a href="https://github.com/yrashk/libycxx/blob/HEAD/STATUS.md#webassembly-wasi">STATUS.md</a> for the tested commands and hosted layer coverage.</p>
 <h3>Existing projects</h3>
 <p>Use an installed libycxx through CMake’s <code>find_package</code>, its toolchain file, or compiler wrappers. <a href="https://github.com/yrashk/libycxx/blob/HEAD/docs/BUILDING_PROJECTS.md">Building projects</a> covers CMake, Meson, make, autotools, Bazel, Conan, and vcpkg.</p>
 <p>Build every C++ dependency from source against the same libycxx installation: prebuilt libstdc++ or libc++ dependencies have a different ABI. C libraries are fine.</p>

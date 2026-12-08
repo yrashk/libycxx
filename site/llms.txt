@@ -1,6 +1,6 @@
 # libycxx
 
-> libycxx is an independent C++26 standard library for GCC and Clang (and ycxx), implemented from the C++ working draft, with its own Itanium C++ ABI runtime. It is freestanding and hosted, available through `import std;`, and runs on Linux and macOS. It is written by AI agents from the draft and cppreference.com, without reading other standard libraries' sources. The compiler built on it is ycxx (https://ycxx.org/llms.txt).
+> libycxx is an independent C++26 standard library for GCC and Clang (and ycxx), implemented from the C++ working draft, with its own Itanium C++ ABI runtime. It is freestanding and hosted, available through `import std;`, and runs on Linux, macOS, and WebAssembly (`wasm32`/`wasm64` freestanding and `wasm32-wasip1`/`wasm64-wasip1` hosted). It is written by AI agents from the draft and cppreference.com, without reading other standard libraries' sources. The compiler built on it is ycxx (https://ycxx.org/llms.txt).
 
 The API reference is generated from the headers by MrDocs: one HTML page per entity, plus a JSON index of every entity and a Markdown page per header, listed below. The source and the full documentation are at https://github.com/yrashk/libycxx; raw Markdown files are served from https://raw.githubusercontent.com/yrashk/libycxx/main/.
 

@@ -62,28 +62,28 @@ inline char* strstr(char* s1, const char* s2) noexcept { return __builtin_strstr
 // [library.c]: the const-correct pairs. The C library's own declarations of these five are
 // renamed while its header is read (ycxx/hosted/c_wchar.hpp: some declare only
 // `wchar_t* f(const wchar_t*, ...)`), and these call its functions through
-// ycxx::detail::c_wchar. Templates, as <cstdlib>'s div: a C function of the same name that a
+// __ycxx::__detail::__c_wchar. Templates, as <cstdlib>'s div: a C function of the same name that a
 // program declares itself wins ties under `using namespace std;`.
 template <class = void>
-inline const wchar_t* wcschr(const wchar_t* s, wchar_t c) noexcept { return ::ycxx::detail::c_wchar::wcschr(s, c); }
+inline const wchar_t* wcschr(const wchar_t* s, wchar_t c) noexcept { return ::__ycxx::detail::c_wchar::wcschr(s, c); }
 template <class = void>
-inline wchar_t* wcschr(wchar_t* s, wchar_t c) noexcept { return ::ycxx::detail::c_wchar::wcschr(s, c); }
+inline wchar_t* wcschr(wchar_t* s, wchar_t c) noexcept { return ::__ycxx::detail::c_wchar::wcschr(s, c); }
 template <class = void>
-inline const wchar_t* wcspbrk(const wchar_t* s1, const wchar_t* s2) noexcept { return ::ycxx::detail::c_wchar::wcspbrk(s1, s2); }
+inline const wchar_t* wcspbrk(const wchar_t* s1, const wchar_t* s2) noexcept { return ::__ycxx::detail::c_wchar::wcspbrk(s1, s2); }
 template <class = void>
-inline wchar_t* wcspbrk(wchar_t* s1, const wchar_t* s2) noexcept { return ::ycxx::detail::c_wchar::wcspbrk(s1, s2); }
+inline wchar_t* wcspbrk(wchar_t* s1, const wchar_t* s2) noexcept { return ::__ycxx::detail::c_wchar::wcspbrk(s1, s2); }
 template <class = void>
-inline const wchar_t* wcsrchr(const wchar_t* s, wchar_t c) noexcept { return ::ycxx::detail::c_wchar::wcsrchr(s, c); }
+inline const wchar_t* wcsrchr(const wchar_t* s, wchar_t c) noexcept { return ::__ycxx::detail::c_wchar::wcsrchr(s, c); }
 template <class = void>
-inline wchar_t* wcsrchr(wchar_t* s, wchar_t c) noexcept { return ::ycxx::detail::c_wchar::wcsrchr(s, c); }
+inline wchar_t* wcsrchr(wchar_t* s, wchar_t c) noexcept { return ::__ycxx::detail::c_wchar::wcsrchr(s, c); }
 template <class = void>
-inline const wchar_t* wcsstr(const wchar_t* s1, const wchar_t* s2) noexcept { return ::ycxx::detail::c_wchar::wcsstr(s1, s2); }
+inline const wchar_t* wcsstr(const wchar_t* s1, const wchar_t* s2) noexcept { return ::__ycxx::detail::c_wchar::wcsstr(s1, s2); }
 template <class = void>
-inline wchar_t* wcsstr(wchar_t* s1, const wchar_t* s2) noexcept { return ::ycxx::detail::c_wchar::wcsstr(s1, s2); }
+inline wchar_t* wcsstr(wchar_t* s1, const wchar_t* s2) noexcept { return ::__ycxx::detail::c_wchar::wcsstr(s1, s2); }
 template <class = void>
-inline const wchar_t* wmemchr(const wchar_t* s, wchar_t c, size_t n) noexcept { return ::ycxx::detail::c_wchar::wmemchr(s, c, n); }
+inline const wchar_t* wmemchr(const wchar_t* s, wchar_t c, size_t n) noexcept { return ::__ycxx::detail::c_wchar::wmemchr(s, c, n); }
 template <class = void>
-inline wchar_t* wmemchr(wchar_t* s, wchar_t c, size_t n) noexcept { return ::ycxx::detail::c_wchar::wmemchr(s, c, n); }"""),
+inline wchar_t* wmemchr(wchar_t* s, wchar_t c, size_t n) noexcept { return ::__ycxx::detail::c_wchar::wmemchr(s, c, n); }"""),
     "cerrno": ("errno.h", "", ""),
     "csignal": ("signal.h", "sig_atomic_t signal raise", ""),
     "ctime": ("time.h", "clock_t time_t tm timespec clock difftime mktime timegm time timespec_get asctime ctime "
@@ -113,20 +113,20 @@ constexpr imaxdiv_t imaxdiv(intmax_t numer, intmax_t denom) noexcept {
 # and otherwise replaced by libycxx's own.
 CONDITIONAL = {"cstdlib": [("YCXX_C_HAS_STRFROM", "strfromd strfromf strfroml", "",
     """// strfromd, strfromf, strfroml (C23 7.24.1.3), which this C library lacks: libycxx's own, on the
-// C library's snprintf (ycxx::detail::strfrom, src/hosted/strfrom.cpp). Templates, as free_sized
+// C library's snprintf (__ycxx::__detail::__strfrom, src/hosted/strfrom.cpp). Templates, as free_sized
 // is: should the C library gain them, its ::strfromd wins unqualified calls under
 // `using namespace std;`.
 template <class = void>
 inline int strfromd(char* s, size_t n, const char* format, double fp) noexcept {
-  return ycxx::detail::strfrom(s, n, format, fp);
+  return __ycxx::detail::strfrom(s, n, format, fp);
 }
 template <class = void>
 inline int strfromf(char* s, size_t n, const char* format, float fp) noexcept {
-  return ycxx::detail::strfrom(s, n, format, static_cast<double>(fp));
+  return __ycxx::detail::strfrom(s, n, format, static_cast<double>(fp));
 }
 template <class = void>
 inline int strfroml(char* s, size_t n, const char* format, long double fp) noexcept {
-  return ycxx::detail::strfrom(s, n, format, fp);
+  return __ycxx::detail::strfrom(s, n, format, fp);
 }""")],
 }
 CONDITIONAL["ctime"] = [("YCXX_C_HAS_TIMESPEC_GETRES", "timespec_getres", "",
@@ -135,7 +135,7 @@ CONDITIONAL["ctime"] = [("YCXX_C_HAS_TIMESPEC_GETRES", "timespec_getres", "",
 // calls under `using namespace std;`.
 template <class = void>
 inline int timespec_getres(timespec* ts, int base) noexcept {
-  return ycxx::detail::c_timespec_getres(ts, base);
+  return __ycxx::detail::c_timespec_getres(ts, base);
 }""")]
 # <cuchar>'s six functions: name, parameters before the state, the arguments they pass on.
 UCHAR_FUNCS = [("mbrtoc8", "char8_t* pc8, const char* s, size_t n", "pc8, s, n"),
@@ -152,7 +152,7 @@ def uchar_fallback(names, what):
     for n, params, args in UCHAR_FUNCS:
         if n in names:
             out += [f"inline size_t {n}({params}, mbstate_t* ps) noexcept {{",
-                    f"  return ycxx::detail::c_{n}({args}, ps, sizeof(mbstate_t));", "}"]
+                    f"  return __ycxx::detail::c_{n}({args}, ps, sizeof(mbstate_t));", "}"]
     return "\n".join(out)
 
 
@@ -164,6 +164,38 @@ CONDITIONAL["cuchar"] = [
      uchar_fallback(["mbrtoc8", "c8rtomb"], "mbrtoc8 and c8rtomb (C23 7.30.1.3-4), which this C library lacks"))]
 # A C header that may be missing: included under the switch, else the given replacement.
 OPTIONAL_CHEADER = {"cuchar": ("YCXX_C_HAS_UCHAR_H", "ycxx/hosted/c_wchar.hpp")}
+# Minimal raw-WASI fallback when _YCXX_HOSTED == 0 and _YCXX_WASI_RAW == 1 (wasm64-wasip1
+# without an external C sysroot): provides the console-backed subset without host <stdio.h>.
+WASI_RAW = {
+    "cstdio": (
+        "YCXX_WASI_RAW && YCXX_LAYER_CONSOLE",
+        "<ycxx/hosted/wasi_stdio.hpp>",
+        [
+            "#  ifndef EOF",
+            "#    define EOF (-1)",
+            "#  endif",
+            "#  ifndef SEEK_SET",
+            "#    define SEEK_SET 0",
+            "#  endif",
+            "#  ifndef SEEK_CUR",
+            "#    define SEEK_CUR 1",
+            "#  endif",
+            "#  ifndef SEEK_END",
+            "#    define SEEK_END 2",
+            "#  endif",
+            "#  ifndef stdin",
+            "#    define stdin stdin",
+            "#  endif",
+            "#  ifndef stdout",
+            "#    define stdout stdout",
+            "#  endif",
+            "#  ifndef stderr",
+            "#    define stderr stderr",
+            "#  endif",
+        ],
+        "FILE fflush fprintf fputc fputs fwrite printf putchar puts snprintf sprintf vfprintf vprintf vsnprintf vsprintf",
+    ),
+}
 # Headers with a freestanding subset ([compliance]): without a C library (YCXX_HOSTED 0) they
 # include the core header given here instead of the C library's, and declare none of the names
 # above. COMMON holds what both modes share.
@@ -230,27 +262,49 @@ def version_macro(header):
     m = f"__STDC_VERSION_{header}_H__"
     return [f"#ifndef {m}", f"#  define {m} 202311L", "#endif", ""]
 # C23's binary conversions PRIbN and SCNbN ([cinttypes.syn]/2: defined whenever the typedef is) for
-# a C library whose <inttypes.h> predates them: Darwin's. Its types, from its <stdint.h>: int64_t
-# is long long, the least and fast types are the exact-width ones, intmax_t and intptr_t are long
-# (checked by the static_asserts). PRIBN stay undefined: they are defined only if fprintf
-# supports the B conversion, which that C library's does not document.
+# C libraries whose <inttypes.h> predates them: Darwin's and WASI's. Their types are checked by the
+# static_asserts (on WASI uint_fast16_t is unsigned int rather than unsigned short). PRIBN stay
+# undefined: they are defined only if fprintf supports the B conversion, which neither documents.
 def inttypes_binary():
     mods = {"8": "hh", "16": "h", "32": "", "64": "ll"}
-    lines = ["#if YCXX_TARGET_DARWIN && !defined(PRIb8)", "namespace ycxx::detail {",
+    wasi_fast = {"8": "hh", "16": "", "32": "", "64": "ll"}
+    lines = ["#if YCXX_TARGET_DARWIN && !defined(PRIb8)", "namespace __ycxx::detail {",
              "static_assert(is_any_of<std::uint8_t, unsigned char> && is_any_of<std::uint16_t, unsigned short> &&",
              "              is_any_of<std::uint32_t, unsigned> && is_any_of<std::uint64_t, unsigned long long> &&",
              "              is_any_of<std::uintptr_t, unsigned long>);"]
     lines += [f"static_assert(is_any_of<std::uint_least{n}_t, std::uint{n}_t> && is_any_of<std::uint_fast{n}_t, std::uint{n}_t>);"
               for n in mods]
-    lines += ["} // namespace ycxx::detail"]
+    lines += ["} // namespace __ycxx::__detail"]
     for n, m in mods.items():
         for kind in ("", "LEAST", "FAST"):
             lines += [f'#  define PRIb{kind}{n} "{m}b"', f'#  define SCNb{kind}{n} "{m}b"']
     lines += ['#  define PRIbMAX "jb"', '#  define SCNbMAX "jb"', '#  define PRIbPTR "lb"', '#  define SCNbPTR "lb"',
+              "#elif YCXX_TARGET_WASI && !defined(PRIb8)", "namespace __ycxx::detail {",
+              "static_assert(is_any_of<std::uint8_t, unsigned char> && is_any_of<std::uint16_t, unsigned short> &&",
+              "              is_any_of<std::uint32_t, unsigned> && is_any_of<std::uint64_t, unsigned long long> &&",
+              "              is_any_of<std::uintptr_t, unsigned long>);",
+              "static_assert(is_any_of<std::uint_least8_t, std::uint8_t> && is_any_of<std::uint_fast8_t, std::uint8_t>);",
+              "static_assert(is_any_of<std::uint_least16_t, std::uint16_t> && is_any_of<std::uint_fast16_t, unsigned>);",
+              "static_assert(is_any_of<std::uint_least32_t, std::uint32_t> && is_any_of<std::uint_fast32_t, std::uint32_t>);",
+              "static_assert(is_any_of<std::uint_least64_t, std::uint64_t> && is_any_of<std::uint_fast64_t, std::uint64_t>);",
+              "} // namespace __ycxx::__detail"]
+    for n, m in mods.items():
+        for kind in ("", "LEAST"):
+            lines += [f'#  define PRIb{kind}{n} "{m}b"', f'#  define SCNb{kind}{n} "{m}b"']
+        fm = wasi_fast[n]
+        lines += [f'#  define PRIbFAST{n} "{fm}b"', f'#  define SCNbFAST{n} "{fm}b"']
+    lines += ['#  define PRIbMAX "jb"', '#  define SCNbMAX "jb"', '#  define PRIbPTR "lb"', '#  define SCNbPTR "lb"',
               "#endif", ""]
     return lines
 MACROS = {"cwchar": version_macro("WCHAR") + [
-              "#if !YCXX_HOSTED", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))", "#endif", ""],
+              "#if !YCXX_HOSTED", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))",
+              "#elif YCXX_TARGET_WASI",
+              "// wasi-libc defines WEOF as unsigned int while wint_t is int; C23 7.31.1 requires type wint_t.",
+              "#  undef WEOF", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))", "#endif", ""],
+          "cwctype": [
+              "#if YCXX_TARGET_WASI",
+              "// wasi-libc's <wctype.h> defines WEOF as unsigned int while wint_t is int; C23 7.30.1 requires type wint_t.",
+              "#  undef WEOF", "#  define WEOF (static_cast<__WINT_TYPE__>(-1))", "#endif", ""],
           "cuchar": version_macro("UCHAR"), "cstring": version_macro("STRING"),
           "cstdio": version_macro("STDIO") + [
               "// _PRINTF_NAN_LEN_MAX (C23 7.23.1), for a C library that does not define it: the longest NaN",
@@ -272,10 +326,10 @@ GLOBAL = {"cstdlib": [
     "extern \"C\" int at_quick_exit(void (*func)(void)) noexcept;",
     "// strfromd/strfromf/strfroml (C23 7.24.1.3) for C libraries without them, in the hosted runtime",
     "// (src/hosted/strfrom.cpp): snprintf with the format checked and rebuilt.",
-    "namespace ycxx::detail {",
+    "namespace __ycxx::detail {",
     "int strfrom(char* s, __SIZE_TYPE__ n, const char* format, double fp) noexcept;",
     "int strfrom(char* s, __SIZE_TYPE__ n, const char* format, long double fp) noexcept;",
-    "} // namespace ycxx::detail",
+    "} // namespace __ycxx::__detail",
     "// quick_exit (C11, [cstdlib.syn]): Darwin's <stdlib.h> declares it only without a strict POSIX",
     "// feature-test macro (_XOPEN_SOURCE 600 hides it, libstdc++'s PR 93151 test), as for timegm",
     "// (<ctime>). The C library's declaration, its __dead2 as gnu::noreturn.",
@@ -300,10 +354,10 @@ GLOBAL = {"cstdlib": [
     "// (src/hosted/uchar.cpp). state_size is the size of the mbstate_t object at ps (null: an",
     "// internal one): the C library's mbrtowc/wcrtomb state occupies its start, the code units still",
     "// to deliver or to complete a character its last 16 bytes.",
-    "namespace ycxx::detail {"] + [
+    "namespace __ycxx::detail {"] + [
     f"__SIZE_TYPE__ c_{n}({params.replace('size_t', '__SIZE_TYPE__')}, void* ps, __SIZE_TYPE__ state_size) noexcept;"
     for n, params, _ in UCHAR_FUNCS] + [
-    "} // namespace ycxx::detail",
+    "} // namespace __ycxx::__detail",
     ""],
     "ctime": [
     "// [depr.ctime] (Annex D; also deprecated in C23): the C library's declarations, redeclared",
@@ -323,9 +377,9 @@ GLOBAL = {"cstdlib": [
     "",
     "// timespec_getres (C23 7.29.2.7) for C libraries without it, in the hosted runtime",
     "// (src/hosted/ctime.cpp): the resolution of TIME_UTC, from clock_getres(CLOCK_REALTIME).",
-    "namespace ycxx::detail {",
+    "namespace __ycxx::detail {",
     "int c_timespec_getres(::timespec* ts, int base) noexcept;",
-    "} // namespace ycxx::detail",
+    "} // namespace __ycxx::__detail",
     ""]}
 EXTRA_INCLUDES = {"cstdlib": ["<ycxx/core/math_abs.hpp>", "<ycxx/core/c_bsearch.hpp>"], "cinttypes": ["<cstdint>", "<ycxx/core/prim_traits.hpp>"], "cwchar": ["<ycxx/core/char_traits.hpp>", "<ycxx/core/cstdint.hpp>"],
                   "cuchar": ["<ycxx/core/char_traits.hpp>"], "cwctype": ["<ycxx/core/char_traits.hpp>"]}
@@ -378,23 +432,23 @@ lines = ["// -*- C++ -*-  libycxx: the C library's <wchar.h>, as libycxx reads i
          "// renamed while it is read ([library.c]; some C libraries declare only",
          "// `wchar_t* f(const wchar_t*, ...)`), so that <wchar.h> can place libycxx's pairs in the global",
          "// namespace; whichever libycxx header comes first reads it so. The renamed declarations are never",
-         "// used: ycxx::detail::c_wchar declares the C functions again under their assembler names.",
+         "// used: __ycxx::__detail::__c_wchar declares the C functions again under their assembler names.",
          "#pragma once", "", "#include <ycxx/config.hpp>", ""]
 lines += [f"#define {n} ycxx_c_{n}" for n in C_RENAMED["cwchar"]]
 lines += ["#include_next <wchar.h>"] + [f"#undef {n}" for n in C_RENAMED["cwchar"]] + [""]
 lines += ["// Core's freestanding std::mbstate_t (ycxx/core/mbstate.hpp) has this C library's layout.",
-          "static_assert(sizeof(::mbstate_t) == ycxx::detail::cfg::mbstate_size &&",
-          "                  alignof(::mbstate_t) == ycxx::detail::cfg::mbstate_align,",
+          "static_assert(sizeof(::mbstate_t) == __ycxx::detail::cfg::mbstate_size &&",
+          "                  alignof(::mbstate_t) == __ycxx::detail::cfg::mbstate_align,",
           "              \"libycxx: cfg::mbstate_size/_align do not match this C library's ::mbstate_t\");",
           "",
           "namespace std {", "using ::mbstate_t;", "} // namespace std", "",
           "// An assembler name is the object-file symbol verbatim: Mach-O prefixes C symbols with '_'.",
           "// The functions are the C library's: default visibility (DECISIONS §2).",
-          "namespace [[gnu::visibility(\"default\")]] ycxx { namespace detail::c_wchar {", "#if YCXX_TARGET_DARWIN"]
+          "namespace [[gnu::visibility(\"default\")]] __ycxx { namespace detail::c_wchar {", "#if YCXX_TARGET_DARWIN"]
 lines += [f"wchar_t* {n}({params}) noexcept __asm__(\"_{n}\");" for n, params in C_WCHAR_FUNCS]
 lines += ["#else"]
 lines += [f"wchar_t* {n}({params}) noexcept __asm__(\"{n}\");" for n, params in C_WCHAR_FUNCS]
-lines += ["#endif", "}} // namespace ycxx::detail::c_wchar", ""]
+lines += ["#endif", "}} // namespace __ycxx::__detail::__c_wchar", ""]
 (root / "ycxx/hosted/c_wchar.hpp").write_text(hidden("\n".join(lines)))
 for hname, (cxx, names, cond) in H_WRAPPERS.items():
     lines = [f"// -*- C++ -*-  libycxx: <{hname}> ([support.c.headers.other])   [also usable from C]  (generated by tools/gen_cheaders.py)",
@@ -425,6 +479,7 @@ for hname, (stable, cxx) in H_CXX_ONLY.items():
 
 for name, (cheader, names, extra) in HEADERS.items():
     fs = FREESTANDING.get(name)
+    raw = WASI_RAW.get(name)
     kind = "hosted; freestanding subset without the C library" if fs else "hosted"
     lines = [f"// -*- C++ -*-  libycxx: <{name}>   [{kind}]  (generated by tools/gen_cheaders.py)",
              "#pragma once", "", "#include <ycxx/config.hpp>", "#include <ycxx/core/version.hpp>",
@@ -447,6 +502,13 @@ for name, (cheader, names, extra) in HEADERS.items():
         lines += ["#if YCXX_HOSTED"] + inc + ["#endif", f"#include {fs}", ""]
     elif fs:
         lines += ["#if YCXX_HOSTED"] + inc + ["#else", f"#  include {fs}", "#endif", ""]
+    elif raw:
+        lines += ["#if YCXX_HOSTED"] + inc + [f"#elif {raw[0]}", f"#  include {raw[1]}"] + raw[2] + [
+            "#else",
+            f'#  error "<{name}> needs the C library (the \'clib\' hosted layer): libycxx was configured without it (YCXX_HOSTED_LAYERS, DECISIONS §18)"',
+            "#endif",
+            "",
+        ]
     else:
         opt = OPTIONAL_CHEADER.get(name)
         if opt:
@@ -456,7 +518,7 @@ for name, (cheader, names, extra) in HEADERS.items():
     lines += MACROS.get(name, [])
     lines += GLOBAL.get(name, [])
     if names or extra or name in CONDITIONAL:
-        if fs:
+        if fs or raw:
             lines.append("#if YCXX_HOSTED")
         lines.append("namespace std {")
         lines += [f"using ::{n};" for n in names.split()]
@@ -469,7 +531,11 @@ for name, (cheader, names, extra) in HEADERS.items():
         if extra:
             lines += ["", extra]
         lines.append("} // namespace std")
-        if fs:
+        if raw:
+            lines += [f"#elif {raw[0]}", "namespace std {"]
+            lines += [f"using ::{n};" for n in raw[3].split()]
+            lines += ["} // namespace std", "#endif"]
+        elif fs:
             lines.append("#endif")
     if name in COMMON:
         lines += ["", "namespace std {", COMMON[name], "} // namespace std"]

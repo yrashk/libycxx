@@ -7,13 +7,37 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h> // mkdtemp on macOS (where <stdlib.h> declares it only in some modes)
-#include <ftw.h>
+#ifdef __wasi__
+#  include <dirent.h>
+#  include <errno.h>
+#  include <sys/stat.h>
+#  include <vector>
+#else
+#  include <ftw.h>
+#endif
 #include <stdio.h>
 #include <string>
 
 class TmpDir {
 public:
   TmpDir() {
+#ifdef __wasi__
+    static unsigned counter = 0;
+    for (unsigned attempt = 0; attempt < 10000; ++attempt) {
+      char buf[64];
+      snprintf(buf, sizeof buf, "ycxx-fs-%u", ++counter);
+      if (mkdir(buf, 0700) == 0) {
+        path_ = buf;
+        return;
+      }
+      if (errno != EEXIST) {
+        perror("mkdir");
+        abort();
+      }
+    }
+    perror("mkdir");
+    abort();
+#else
     const char* base = getenv("TMPDIR");
     std::string tmpl = std::string(base && *base ? base : "/tmp") + "/ycxx-fs-XXXXXX";
     char buf[4096];
@@ -24,8 +48,15 @@ public:
       abort();
     }
     path_ = buf;
+#endif
   }
-  ~TmpDir() { nftw(path_.c_str(), &TmpDir::rm, 16, FTW_DEPTH | FTW_PHYS); }
+  ~TmpDir() {
+#ifdef __wasi__
+    rm_tree(path_);
+#else
+    nftw(path_.c_str(), &TmpDir::rm, 16, FTW_DEPTH | FTW_PHYS);
+#endif
+  }
   TmpDir(const TmpDir&) = delete;
   TmpDir& operator=(const TmpDir&) = delete;
 
@@ -33,10 +64,32 @@ public:
   std::string operator/(const std::string& rel) const { return path_ + "/" + rel; }
 
 private:
+#ifdef __wasi__
+  static void rm_tree(const std::string& dir) {
+    std::vector<std::string> children;
+    if (DIR* d = opendir(dir.c_str())) {
+      while (struct dirent* ent = readdir(d)) {
+        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0)
+          continue;
+        children.push_back(dir + "/" + ent->d_name);
+      }
+      closedir(d);
+    }
+    for (const std::string& child : children) {
+      struct stat st{};
+      if (lstat(child.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
+        rm_tree(child);
+      else
+        unlink(child.c_str());
+    }
+    rmdir(dir.c_str());
+  }
+#else
   static int rm(const char* p, const struct stat*, int, struct FTW*) {
     ::remove(p);
     return 0;
   }
+#endif
   std::string path_;
 };
 

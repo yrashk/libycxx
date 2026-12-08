@@ -351,11 +351,32 @@ constexpr _Tp __fp_make_special(bool nan, bool __neg) noexcept {
   if (__neg) __ycxx::__detail::__fpm::__wide_set_bit(bits, _Lp::bits - 1);
   return __ycxx::__detail::__fpm::__fp_from_bits<_Tp>(bits);
 }
+template <class _Tp>
+constexpr _Tp __fp_make_zero(bool __neg) noexcept {
+  using _Lp = __fp_layout<_Tp>;
+  __wide<2> bits;
+  if (__neg) __ycxx::__detail::__fpm::__wide_set_bit(bits, _Lp::bits - 1);
+  return __ycxx::__detail::__fpm::__fp_from_bits<_Tp>(bits);
+}
+template <class _Tp>
+constexpr _Tp __fp_make_pow2(int __exp, bool __neg) noexcept {
+  using _Lp = __fp_layout<_Tp>;
+  __wide<2> bits = __ycxx::__detail::__fpm::__wide_shl(__ycxx::__detail::__fpm::__wide_from<2>(static_cast<__y_u64>(_Lp::__bias + __exp)), _Lp::__fbits);
+  if (_Lp::__explicit_bit) __ycxx::__detail::__fpm::__wide_set_bit(bits, 63);
+  if (__neg) __ycxx::__detail::__fpm::__wide_set_bit(bits, _Lp::bits - 1);
+  return __ycxx::__detail::__fpm::__fp_from_bits<_Tp>(bits);
+}
 // Built once per type (cheap during constant evaluation).
 template <class _Tp>
 inline constexpr _Tp __fp_inf_v[2] = {__ycxx::__detail::__fpm::__fp_make_special<_Tp>(false, false), __ycxx::__detail::__fpm::__fp_make_special<_Tp>(false, true)};
 template <class _Tp>
 inline constexpr _Tp __fp_qnan_v[2] = {__ycxx::__detail::__fpm::__fp_make_special<_Tp>(true, false), __ycxx::__detail::__fpm::__fp_make_special<_Tp>(true, true)};
+template <class _Tp>
+inline constexpr _Tp __fp_zero_v[2] = {__ycxx::__detail::__fpm::__fp_make_zero<_Tp>(false), __ycxx::__detail::__fpm::__fp_make_zero<_Tp>(true)};
+template <class _Tp>
+inline constexpr _Tp __fp_one_v[2] = {__ycxx::__detail::__fpm::__fp_make_pow2<_Tp>(0, false), __ycxx::__detail::__fpm::__fp_make_pow2<_Tp>(0, true)};
+template <class _Tp>
+inline constexpr _Tp __fp_two_v[2] = {__ycxx::__detail::__fpm::__fp_make_pow2<_Tp>(1, false), __ycxx::__detail::__fpm::__fp_make_pow2<_Tp>(1, true)};
 template <class _Tp>
 constexpr _Tp __fp_infinity(bool __neg) noexcept {
   return __ycxx::__detail::__fpm::__fp_inf_v<_Tp>[__neg];
@@ -366,7 +387,15 @@ constexpr _Tp __fp_quiet_nan(bool __neg = false) noexcept {
 }
 template <class _Tp>
 constexpr _Tp __fp_zero(bool __neg) noexcept {
-  return __neg ? -_Tp(0) : _Tp(0);
+  return __ycxx::__detail::__fpm::__fp_zero_v<_Tp>[__neg];
+}
+template <class _Tp>
+constexpr _Tp __fp_one(bool __neg = false) noexcept {
+  return __ycxx::__detail::__fpm::__fp_one_v<_Tp>[__neg];
+}
+template <class _Tp>
+constexpr _Tp __fp_two(bool __neg = false) noexcept {
+  return __ycxx::__detail::__fpm::__fp_two_v<_Tp>[__neg];
 }
 
 template <class _Tp>

@@ -9,6 +9,7 @@
 // atomic<shared_ptr<T>> ([util.smartptr.atomic.shared]/21).
 // FLAGS: -latomic -pthread
 // (-latomic: the toolchain's out-of-line atomics for types that are not lock-free; Clang does not link it implicitly)
+// REQUIRES: threads
 #include <atomic>
 #include <memory>
 #include <thread>

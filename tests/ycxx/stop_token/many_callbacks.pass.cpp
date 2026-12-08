@@ -11,6 +11,7 @@
 //     callbacks registered with one stop state.
 //   [stopcallback.cons], [stopcallback.inplace.cons].
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <functional>
 #include <memory>

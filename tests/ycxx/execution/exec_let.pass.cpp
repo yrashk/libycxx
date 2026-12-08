@@ -8,6 +8,7 @@
 //   scheduler as its start scheduler, if it has one.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <thread>
 #include <exception>

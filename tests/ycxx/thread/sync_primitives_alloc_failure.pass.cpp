@@ -21,6 +21,7 @@
 // exactly as many units as released, the counter protected by the mutexes is exact.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <barrier>
 #include <chrono>

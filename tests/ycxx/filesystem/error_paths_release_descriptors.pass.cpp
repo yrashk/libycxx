@@ -10,6 +10,7 @@
 // Nothing in the draft lets a failed operation keep a resource it acquired; each case runs a
 // hundred times and the process's open descriptors are counted before and after.
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <fstream>
 #include <string>

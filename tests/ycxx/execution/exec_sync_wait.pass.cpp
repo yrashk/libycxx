@@ -7,6 +7,7 @@
 //   sync_wait_with_variant(sndr) returns optional<variant<tuple<...>...>>.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <stdexcept>
 #include <string>

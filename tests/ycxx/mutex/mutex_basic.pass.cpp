@@ -5,6 +5,7 @@
 // returns. An implementation may fail to obtain the lock even if it is not held by any other
 // thread."; unlock() releases ownership.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <mutex>
 #include <thread>
 #include <type_traits>

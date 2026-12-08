@@ -6,6 +6,7 @@
 // the first query (ThreadSanitizer sees the alternative).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <optional>
 #include <stop_token>

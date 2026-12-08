@@ -77,8 +77,8 @@ void custom_predicate() {
 template <template <class...> class S>
 void ints_and_oracle() {
   // Large and negative values: the default hash is used for a non-char value type.
-  const std::vector<long> text = {5, -1000000007, 3, 1L << 40, 3, 1L << 40, 3, 9, 0};
-  const std::vector<long> pat = {3, 1L << 40, 3, 9};
+  const std::vector<long long> text = {5, -1000000007, 3, 1LL << 40, 3, 1LL << 40, 3, 9, 0};
+  const std::vector<long long> pat = {3, 1LL << 40, 3, 9};
   const S s(pat.begin(), pat.end());
   CHECK(s(text.begin(), text.end()).first == text.begin() + 4);
 

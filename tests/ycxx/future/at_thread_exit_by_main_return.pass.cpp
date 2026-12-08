@@ -5,6 +5,7 @@
 // checks are in at_thread_exit_program.hpp).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include "at_thread_exit_program.hpp"
 
 int main() {

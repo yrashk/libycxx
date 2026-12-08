@@ -1,6 +1,7 @@
 // [fs.path.query]: empty() is true iff the generic pathname is empty; has_X() is !X().empty()
 // for each decomposition; is_absolute(): on POSIX a path with a root-directory; is_relative()
 // is !is_absolute(). [fs.path.construct]: a default path is empty.
+// REQUIRES: filesystem
 #include <filesystem>
 #include "check.hpp"
 

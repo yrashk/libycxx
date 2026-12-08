@@ -1,6 +1,7 @@
 // [thread.thread.assign]/1: thread& operator=(thread&& x) noexcept: "Effects: If joinable(),
 // invokes terminate ([except.terminate])."
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <exception>
 #include <cstdlib>

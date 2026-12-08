@@ -5,6 +5,7 @@
 // the source invalid. Values cross threads (/9: setting synchronizes with detecting ready).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include <memory>

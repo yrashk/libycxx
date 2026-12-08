@@ -7,6 +7,7 @@
 //     whose child is another bulk (both on the task_scheduler's agent) sees the same datum.
 // Every index is visited once by each stage, which both see the value 2.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <thread>
 #include <vector>

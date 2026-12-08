@@ -9,6 +9,7 @@
 // operation"); when expected held the last share of its object, that object's deleter may use
 // the atomic too.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <memory>
 #include <atomic>
 #include "check.hpp"

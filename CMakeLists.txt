@@ -19,14 +19,25 @@ set(YCXX_CXX_STANDARD_FLAG "-std=c++26" CACHE STRING
 option(YCXX_FREESTANDING_RUNTIME
        "Also build (and install) libycxx-freestanding.a, the runtime of freestanding programs (ycxx::freestanding)" OFF)
 option(YCXX_ALLOW_UNSUPPORTED_COMPILER "Do not stop on compilers other than GCC >= 16.2 / Clang >= 23" OFF)
+set(_ycxx_is_wasm OFF)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^wasm" OR CMAKE_SYSTEM_NAME STREQUAL "WASI"
+   OR CMAKE_CXX_COMPILER_TARGET MATCHES "^wasm")
+  set(_ycxx_is_wasm ON)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
+  set(_ycxx_pal_default "wasi")
+else()
+  set(_ycxx_pal_default "posix")
+endif()
 # The platform layer and the hosted layers (DECISIONS §18, cmake/ycxx-hosted-layers.cmake): posix
-# provides every layer (src/pal/posix); none provides none, and the integrator's providers supply
-# the layers named in YCXX_HOSTED_LAYERS (examples/hosted-layers).
-set(YCXX_PAL "posix" CACHE STRING
-    "Platform layer: posix (every hosted layer, from src/pal/posix) or none (the integrator provides the layers of YCXX_HOSTED_LAYERS)")
-set_property(CACHE YCXX_PAL PROPERTY STRINGS posix none)
+# provides every layer (src/pal/posix); wasi provides the WASI preview 1 layers (src/pal/wasi);
+# none provides none, and the integrator's providers supply the layers named in YCXX_HOSTED_LAYERS
+# (examples/hosted-layers).
+set(YCXX_PAL "${_ycxx_pal_default}" CACHE STRING
+    "Platform layer: posix (every hosted layer, from src/pal/posix), wasi (WASI preview 1, from src/pal/wasi), or none (the integrator provides the layers of YCXX_HOSTED_LAYERS)")
+set_property(CACHE YCXX_PAL PROPERTY STRINGS posix wasi none)
 set(YCXX_HOSTED_LAYERS "" CACHE STRING
-    "YCXX_PAL=none: the hosted layers the integrator provides (abort memory console clock threads random files environment debug clib; abort is implied)")
+    "YCXX_PAL=none|wasi: the hosted layers to enable (abort memory console clock threads random files environment debug clib; abort is implied; YCXX_PAL=wasi defaults to abort memory console clock random environment clib, omitting clib on wasm64 without a sysroot)")
 # The kinds of library built (DECISIONS §20.2): the static archives (libycxx.a, libycxx-abi.a), the
 # shared library (libycxx.so.0.<minor> / libycxx.0.<minor>.dylib with libycxx_nonshared.a), or both.
 # With both, the unqualified consumers (ycxx::ycxx, ycxx-c++, libycxx.pc) link statically.
@@ -40,6 +51,17 @@ if(YCXX_STATIC)
 else()
   set(YCXX_DEFAULT_LINKAGE shared)
 endif()
+
+if(_ycxx_is_wasm)
+  set(_ycxx_exceptions_default OFF)
+  set(_ycxx_pic OFF)
+else()
+  set(_ycxx_exceptions_default ON)
+  set(_ycxx_pic ON)
+endif()
+option(YCXX_EXCEPTIONS
+       "Build libycxx and its ABI runtime with C++ exception handling (-fexceptions; OFF: -fno-exceptions)"
+       ${_ycxx_exceptions_default})
 
 if(NOT YCXX_ALLOW_UNSUPPORTED_COMPILER)
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -86,14 +108,20 @@ target_compile_options(ycxx_headers INTERFACE
   $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:GNU>>:-Wno-attributes>)
 
 # The hosted layers (cmake/ycxx-hosted-layers.cmake): _ycxx_layers is the selected set; with
-# YCXX_PAL=none, <ycxx/generated/hosted_layers.hpp> records it for ycxx/config.hpp.
+# YCXX_PAL=wasi or YCXX_PAL=none, <ycxx/generated/hosted_layers.hpp> records it for ycxx/config.hpp.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ycxx-hosted-layers.cmake)
 ycxx_hosted_layers_select(_ycxx_layers)
 set(YCXX_GENERATED_INCLUDE ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
 set_property(GLOBAL PROPERTY YCXX_PAL_SELECTED ${YCXX_PAL})
 set_property(GLOBAL PROPERTY YCXX_HOSTED_LAYERS_SELECTED ${_ycxx_layers})
 set_property(GLOBAL PROPERTY YCXX_PAL_INCLUDE_DIR ${YCXX_INCLUDE})
-if(YCXX_PAL STREQUAL "none")
+if(YCXX_PAL STREQUAL "posix")
+  file(REMOVE ${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp)
+elseif(YCXX_PAL STREQUAL "wasi")
+  ycxx_hosted_layers_header(${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp ${_ycxx_layers})
+  list(JOIN _ycxx_layers " " _l)
+  message(STATUS "libycxx: YCXX_PAL=wasi, hosted layers: ${_l}")
+else()
   ycxx_hosted_layers_header(${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp ${_ycxx_layers})
   foreach(_l IN LISTS _ycxx_layers)
     string(TOUPPER "${_l}" _u)
@@ -105,8 +133,6 @@ if(YCXX_PAL STREQUAL "none")
   cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL _ycxx_report_hosted_layers)
   list(JOIN _ycxx_layers " " _l)
   message(STATUS "libycxx: YCXX_PAL=none, hosted layers: ${_l}")
-else()
-  file(REMOVE ${YCXX_GENERATED_INCLUDE}/ycxx/generated/hosted_layers.hpp)
 endif()
 # Without the C library ('clib' absent), libycxx and its programs are compiled freestanding
 # (DECISIONS §18): no C library headers, the compiler's own header directory for <stddef.h>
@@ -117,6 +143,10 @@ if(NOT "clib" IN_LIST _ycxx_layers)
                   OUTPUT_VARIABLE _ycxx_compiler_include OUTPUT_STRIP_TRAILING_WHITESPACE)
   target_compile_options(ycxx_headers INTERFACE
     "$<$<COMPILE_LANGUAGE:CXX>:-ffreestanding;-nostdinc;SHELL:-isystem ${_ycxx_compiler_include}>")
+  if(YCXX_PAL STREQUAL "wasi")
+    execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=include
+                    OUTPUT_VARIABLE _ycxx_c_compiler_include OUTPUT_STRIP_TRAILING_WHITESPACE)
+  endif()
 else()
   set(_ycxx_clib ON)
 endif()
@@ -225,6 +255,40 @@ if(YCXX_PAL STREQUAL "posix")
       src/pal/posix/pal_encoding.c)
 else()
   set(YCXX_LIBRARY_SOURCES ${YCXX_RUNTIME_SOURCES})
+  if(YCXX_PAL STREQUAL "wasi")
+    if(_ycxx_clib)
+      set(_ycxx_wasi_pal_dir src/pal/wasi)
+    else()
+      set(_ycxx_wasi_pal_dir src/pal/wasi/raw)
+    endif()
+    list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal.c)
+    if("memory" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_memory.c)
+    endif()
+    if("console" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_console.c)
+      if(NOT _ycxx_clib)
+        list(APPEND YCXX_LIBRARY_SOURCES src/pal/wasi/raw/pal_stdio.c)
+      endif()
+    endif()
+    if("clock" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_clock.c)
+    endif()
+    if("random" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_random.c)
+    endif()
+    if("environment" IN_LIST _ycxx_layers)
+      list(APPEND YCXX_LIBRARY_SOURCES ${_ycxx_wasi_pal_dir}/pal_env.c)
+    endif()
+    if(NOT _ycxx_clib)
+      list(APPEND YCXX_LIBRARY_SOURCES
+        src/pal/wasi/raw/crt_atexit.c
+        src/pal/wasi/raw/crt_mem.c
+        src/pal/wasi/raw/crt_int128.c
+        src/pal/wasi/raw/crt_float128.c
+        src/pal/wasi/raw/crt_complex.c)
+    endif()
+  endif()
   if(_ycxx_clib)
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_CLIB_SOURCES})
     if("files" IN_LIST _ycxx_layers)
@@ -233,9 +297,9 @@ else()
       list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_STDIO_FILE_SOURCES})
     endif()
   else()
-    # Without the C library: <format>'s L option with the classic locale's values; standard
-    # output through the console layer.
-    list(APPEND YCXX_LIBRARY_SOURCES src/hosted/format_classic.cpp)
+    # Without the C library: <format>'s L option with the classic locale's values;
+    # std::text_encoding::environment through the PAL; standard output through the console layer.
+    list(APPEND YCXX_LIBRARY_SOURCES src/hosted/format_classic.cpp src/hosted/text_encoding_env.cpp)
     if("console" IN_LIST _ycxx_layers)
       list(APPEND YCXX_LIBRARY_SOURCES src/hosted/print_console.cpp)
     endif()
@@ -244,10 +308,14 @@ else()
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_THREADS_SOURCES})
   else()
     # One thread of execution (ycxx/pal.h: the fallbacks).
+    # YCXX_PAL=wasi defines ycxx_pal_single_threaded pointing to constant 1 in src/pal/wasi/pal.c.
     list(APPEND YCXX_LIBRARY_SOURCES
       src/freestanding/pal/wait.cpp src/freestanding/pal/wake_all.cpp src/freestanding/pal/wake_one.cpp
       src/freestanding/pal/thread_self.cpp src/freestanding/pal/thread_yield.cpp
-      src/freestanding/pal/single_threaded.cpp src/pal/fallback/thread_atexit.cpp)
+      src/pal/fallback/thread_atexit.cpp)
+    if(NOT YCXX_PAL STREQUAL "wasi")
+      list(APPEND YCXX_LIBRARY_SOURCES src/freestanding/pal/single_threaded.cpp)
+    endif()
   endif()
   if("debug" IN_LIST _ycxx_layers)
     list(APPEND YCXX_LIBRARY_SOURCES ${YCXX_DEBUG_SOURCES})
@@ -263,7 +331,14 @@ endif()
 # src/abi/entry: the entry points under the Itanium C++ ABI's names, forwarding to the runtime's own
 # (src/abi/entry.hpp, DECISIONS §20.6).
 file(GLOB YCXX_ABI_SOURCES CONFIGURE_DEPENDS src/abi/*.cpp src/abi/*.cppm src/abi/entry/*.cpp src/abi/entry/*.cppm)
-set_property(SOURCE ${YCXX_ABI_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -fexceptions -frtti
+if(YCXX_EXCEPTIONS)
+  list(FILTER YCXX_ABI_SOURCES EXCLUDE REGEX "/exception_noeh\\.cpp$")
+  set(_ycxx_exceptions_flag -fexceptions)
+else()
+  list(FILTER YCXX_ABI_SOURCES EXCLUDE REGEX "/(exception|exception_ptr|personality|cxa_exception|cxa_personality)\\.cpp$")
+  set(_ycxx_exceptions_flag -fno-exceptions)
+endif()
+set_property(SOURCE ${YCXX_ABI_SOURCES} APPEND PROPERTY COMPILE_OPTIONS ${_ycxx_exceptions_flag} -frtti
   # The hierarchy walks keep fixed tables of visited virtual bases on the stack, written before
   # they are read; GCC 16 would zero-fill them on every dynamic_cast and handler search (C++26
   # erroneous values).
@@ -282,11 +357,20 @@ class __fundamental_type_info : public std::type_info { public: ~__fundamental_t
 __fundamental_type_info::~__fundamental_type_info() {}
 }
 ]=])
+set(_ycxx_probe_defs -std=c++26 -nostdinc++ ${_ycxx_exceptions_flag} -frtti)
+if(_ycxx_pic)
+  list(APPEND _ycxx_probe_defs -fPIC)
+endif()
+set(_ycxx_saved_try_compile_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 try_compile(_ycxx_probe_ok SOURCES ${_ycxx_probe}/probe.cpp
-  COMPILE_DEFINITIONS -std=c++26 -nostdinc++ -frtti -fPIC
+  COMPILE_DEFINITIONS ${_ycxx_probe_defs}
   COPY_FILE ${_ycxx_probe}/probe.a OUTPUT_VARIABLE _ycxx_probe_log)
-unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+if(_ycxx_saved_try_compile_type)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_ycxx_saved_try_compile_type}")
+else()
+  unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+endif()
 if(NOT _ycxx_probe_ok)
   message(FATAL_ERROR "libycxx: the fundamental type_info probe did not compile:\n${_ycxx_probe_log}")
 endif()
@@ -358,6 +442,9 @@ endforeach()
 # they are members of the archives like the rest; in shared mode they are libycxx_nonshared.a, which
 # every image linking libycxx.so links, libycxx.so included.
 file(GLOB YCXX_PER_IMAGE_SOURCES CONFIGURE_DEPENDS src/abi/entry/*.cpp src/abi/entry/*.cppm)
+if(NOT YCXX_EXCEPTIONS)
+  list(FILTER YCXX_PER_IMAGE_SOURCES EXCLUDE REGEX "/cxa_(exception|personality)\\.cpp$")
+endif()
 list(APPEND YCXX_PER_IMAGE_SOURCES ${YCXX_NEW_SOURCES})
 # Compiler-generated contract calls need the hidden default handler in each linked image.
 list(APPEND YCXX_PER_IMAGE_SOURCES ${YCXX_CONTRACTS_SOURCES})
@@ -393,13 +480,45 @@ if(YCXX_STATIC)
   target_include_directories(ycxx PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   target_compile_options(ycxx PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++26 ${_ycxx_warnings}>
+    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<BOOL:${YCXX_EXCEPTIONS}>>>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:C>:${_ycxx_warnings}>)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    target_compile_options(ycxx PRIVATE
+      "$<$<COMPILE_LANGUAGE:C>:-ffreestanding;-nostdinc;SHELL:-isystem ${_ycxx_c_compiler_include}>")
+  endif()
   add_library(ycxx_abi STATIC ${YCXX_ABI_SOURCES})
   ycxx_add_module_units(ycxx_abi NO_STD SOURCES ${YCXX_ABI_SOURCES})
   set_target_properties(ycxx_abi PROPERTIES OUTPUT_NAME ycxx-abi EXPORT_NAME abi)
   target_link_libraries(ycxx_abi PRIVATE ycxx_headers)
   target_compile_options(ycxx_abi PRIVATE -std=c++26 ${_ycxx_warnings})
   target_include_directories(ycxx_abi PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    add_library(ycxx_wasi_crt STATIC
+      src/pal/wasi/raw/crt_start.c
+      src/pal/wasi/raw/crt_reactor.c
+      src/pal/wasi/raw/crt_main_void.c
+      src/pal/wasi/raw/crt_main_cxx_void.c
+      src/pal/wasi/raw/crt_main_argc_argv.c
+      src/pal/wasi/raw/crt_main_cxx_argc.c
+      src/pal/wasi/raw/crt_atexit.c
+      src/pal/wasi/raw/crt_mem.c
+      src/pal/wasi/raw/crt_int128.c
+      src/pal/wasi/raw/crt_float128.c
+      src/pal/wasi/raw/crt_complex.c)
+    set_target_properties(ycxx_wasi_crt PROPERTIES
+      OUTPUT_NAME ycxx-wasi-crt
+      EXPORT_NAME wasi_crt
+      POSITION_INDEPENDENT_CODE OFF)
+    target_include_directories(ycxx_wasi_crt PRIVATE ${YCXX_INCLUDE})
+    target_compile_options(ycxx_wasi_crt PRIVATE
+      -ffreestanding -nostdinc "SHELL:-isystem ${_ycxx_c_compiler_include}" ${_ycxx_warnings})
+    set_source_files_properties(
+      src/pal/wasi/raw/crt_mem.c
+      src/pal/wasi/raw/crt_int128.c
+      src/pal/wasi/raw/crt_float128.c
+      src/pal/wasi/raw/crt_complex.c
+      PROPERTIES COMPILE_OPTIONS -fno-builtin)
+  endif()
 endif()
 
 # ---- Sanitizer builds (YCXX_SANITIZE): libycxx itself instrumented ----
@@ -449,8 +568,8 @@ if(YCXX_STATIC)
   target_link_libraries(ycxx INTERFACE ycxx_abi)
   target_link_libraries(ycxx_abi INTERFACE ycxx)
   set_property(TARGET ycxx ycxx_abi PROPERTY LINK_INTERFACE_MULTIPLICITY 3)
-  # Usable in shared objects and position-independent executables.
-  set_target_properties(ycxx ycxx_abi PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  # Usable in shared objects and position-independent executables (disabled on WebAssembly).
+  set_target_properties(ycxx ycxx_abi PROPERTIES POSITION_INDEPENDENT_CODE ${_ycxx_pic})
 endif()
 # Nothing the archives define is exported from the program or shared object that links them,
 # except the allocation table: another C++ library in the process (Apple's libc++/libc++abi, which
@@ -459,9 +578,16 @@ endif()
 # on their namespaces and declarations, not with -fvisibility=hidden.
 
 # The allocation table stays in every program and is visible to the shared libraries it loads
-# (cmake/ycxx-link.cmake; DECISIONS §2).
+# (cmake/ycxx-link.cmake; DECISIONS §2). Skip forcing the table anchor when the 'memory' layer is
+# omitted so allocation-free programs do not pull default operator new (and its strong reference to
+# ycxx_pal_allocate) into the link.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ycxx-link.cmake)
-ycxx_link_options(_ycxx_table_link_options "${YCXX_NEW_SOURCES}")
+if("memory" IN_LIST _ycxx_layers)
+  ycxx_link_options(_ycxx_table_link_options "${YCXX_NEW_SOURCES}")
+else()
+  set(_ycxx_table_link_options "")
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ycxx-link-options "")
+endif()
 # Linux: Clang takes the C runtime startup files and libgcc (the unwinder libycxx's ABI runtime
 # uses) from a GCC installation, by default the newest one in the system's standard places, which
 # can be older than GCC 16. Clang consumers get --gcc-install-dir=<GCC 16's>, as with
@@ -502,6 +628,10 @@ if(YCXX_SHARED)
   if(NOT YCXX_PAL STREQUAL "posix")
     message(FATAL_ERROR "libycxx: YCXX_SHARED needs YCXX_PAL=posix: a shared library cannot use hosted-layer "
                         "providers that live in the program (DECISIONS §20.2)")
+  endif()
+  if(NOT YCXX_EXCEPTIONS)
+    message(FATAL_ERROR "libycxx: YCXX_SHARED requires YCXX_EXCEPTIONS=ON (the shared ABI runtime exports "
+                        "the exception-handling entry points, DECISIONS §20.6)")
   endif()
   set(_ycxx_abi_version ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
   # libycxx_nonshared.a: the per-image sources, and the platform layer's forwarders to the shared
@@ -624,25 +754,55 @@ endif()
 # compiles in shared mode, YCXX_SHARED); ycxx::ycxx is the default kind's. Each records its kind in
 # the interface property YCXX_LINKAGE, which must agree across an image's dependencies: CMake stops
 # a target that links both (COMPATIBLE_INTERFACE_STRING).
+set(_ycxx_wasi_printscan_ld OFF)
+if(YCXX_PAL STREQUAL "wasi" AND _ycxx_clib)
+  set(_ycxx_ps_probe "${CMAKE_CXX_COMPILER}")
+  if(CMAKE_CXX_COMPILER_TARGET)
+    list(APPEND _ycxx_ps_probe "--target=${CMAKE_CXX_COMPILER_TARGET}")
+  endif()
+  if(CMAKE_SYSROOT)
+    list(APPEND _ycxx_ps_probe "--sysroot=${CMAKE_SYSROOT}")
+  endif()
+  execute_process(COMMAND ${_ycxx_ps_probe} -print-file-name=libc-printscan-long-double.a
+                  OUTPUT_VARIABLE _ycxx_ps_lib OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(IS_ABSOLUTE "${_ycxx_ps_lib}" AND EXISTS "${_ycxx_ps_lib}")
+    set(_ycxx_wasi_printscan_ld ON)
+  endif()
+endif()
+
 function(_ycxx_consumer_target target linkage)
   add_library(${target} INTERFACE)
   set_target_properties(${target} PROPERTIES EXPORT_NAME ${linkage} INTERFACE_YCXX_LINKAGE ${linkage}
                         COMPATIBLE_INTERFACE_STRING YCXX_LINKAGE)
   if(linkage STREQUAL "static")
     target_link_libraries(${target} INTERFACE ycxx_headers ycxx)
+    if(TARGET ycxx_wasi_crt)
+      target_link_libraries(${target} INTERFACE ycxx_wasi_crt)
+    endif()
+    if(NOT YCXX_EXCEPTIONS)
+      target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    endif()
   else()
     target_link_libraries(${target} INTERFACE ycxx_headers ycxx_so ycxx_nonshared)
     target_compile_definitions(${target} INTERFACE YCXX_SHARED)
   endif()
   # <cmath> calls the C library's math functions at run time; libm is separate from libc on
-  # glibc and musl (on Darwin it is part of libSystem).
+  # glibc and musl (on Darwin it is part of libSystem). On WASI, wasi-libc places long double
+  # printf/scanf support (needed by strfroml and %Lg) in libc-printscan-long-double.a.
   if(NOT APPLE AND _ycxx_clib)
     target_link_libraries(${target} INTERFACE m)
+    if(_ycxx_wasi_printscan_ld)
+      target_link_libraries(${target} INTERFACE c-printscan-long-double)
+    endif()
   endif()
   # -shared-libgcc: one unwinder per process. glibc's pthread_exit/pthread_cancel unwind through
   # libgcc_s.so; a second, static copy (libgcc_eh) used by the personality routine would abort.
-  target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib++>
-                      $<$<AND:$<LINK_LANGUAGE:CXX>,$<PLATFORM_ID:Linux>>:-shared-libgcc>)
+  if(YCXX_PAL STREQUAL "wasi" AND NOT _ycxx_clib)
+    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib>)
+  else()
+    target_link_options(${target} INTERFACE $<$<LINK_LANGUAGE:CXX>:-nostdlib++>
+                        $<$<AND:$<LINK_LANGUAGE:CXX>,$<PLATFORM_ID:Linux>>:-shared-libgcc>)
+  endif()
   # An instrumented libycxx needs its sanitizers' runtimes in the program.
   if(YCXX_SANITIZE)
     target_link_options(${target} INTERFACE -fsanitize=${YCXX_SANITIZE})
@@ -660,7 +820,9 @@ function(_ycxx_consumer_target target linkage)
       target_link_options(${target} INTERFACE $<$<CXX_COMPILER_ID:Clang>:-fno-sanitize-link-c++-runtime>)
     endif()
   endif()
-  target_link_options(${target} INTERFACE ${_ycxx_table_link_options})
+  if(_ycxx_table_link_options)
+    target_link_options(${target} INTERFACE ${_ycxx_table_link_options})
+  endif()
   if(YCXX_GCC_INSTALL_DIR)
     # The build tree's targets (add_subdirectory, FetchContent); libycxxConfig.cmake adds the
     # same to the installed ones, where the directory can be overridden by the consumer.
@@ -717,7 +879,7 @@ if(YCXX_FREESTANDING_RUNTIME)
   ycxx_add_module_units(ycxx_freestanding NO_STD SOURCES ${YCXX_FREESTANDING_SOURCES} ${YCXX_CHARCONV_SOURCES}
                         ${YCXX_ATOMIC_SOURCES} ${YCXX_DEBUGGING_SOURCES} ${YCXX_CONTRACTS_SOURCES})
   set_target_properties(ycxx_freestanding PROPERTIES OUTPUT_NAME ycxx-freestanding EXPORT_NAME freestanding
-                        POSITION_INDEPENDENT_CODE ON)
+                        POSITION_INDEPENDENT_CODE ${_ycxx_pic})
   target_link_libraries(ycxx_freestanding PUBLIC ycxx_headers)
   # -nostdinc drops the compiler's own headers too; core needs its <stddef.h> (::max_align_t).
   execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=include
@@ -765,7 +927,7 @@ function(_ycxx_modules_target target output export linkage)
                        modules/ycxx.extensions.cstring.cppm modules/ycxx.extensions.functional.cppm
                        modules/ycxx.extensions.cppm)
   set_target_properties(${target} PROPERTIES OUTPUT_NAME ${output} EXPORT_NAME ${export}
-                        CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON)
+                        CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ${_ycxx_pic})
   # CMake scans and builds modules only for targets that require C++20 or later; the consumers of
   # the module need it too (cxx_std_23: CMake 3.28 does not know C++26 for these compilers);
   # ycxx::headers' own -std=c++26 comes later on the command line and wins.
@@ -783,6 +945,9 @@ function(_ycxx_modules_target target output export linkage)
                          $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes>
                          $<$<CXX_COMPILER_ID:Clang>:-Wno-reserved-module-identifier>
                          $<BUILD_INTERFACE:${_ycxx_warnings}>)
+  if(NOT YCXX_EXCEPTIONS)
+    target_compile_options(${target} PRIVATE -fno-exceptions)
+  endif()
   if(linkage STREQUAL "shared")
     target_compile_definitions(${target} PRIVATE YCXX_SHARED)
   endif()
@@ -817,6 +982,9 @@ add_library(ycxx::headers ALIAS ycxx_headers)
 if(YCXX_STATIC)
   add_library(ycxx::core ALIAS ycxx)
   add_library(ycxx::abi ALIAS ycxx_abi)
+  if(TARGET ycxx_wasi_crt)
+    add_library(ycxx::wasi_crt ALIAS ycxx_wasi_crt)
+  endif()
 endif()
 if(YCXX_SHARED)
   add_library(ycxx::shared_library ALIAS ycxx_so)
@@ -833,6 +1001,9 @@ if(YCXX_INSTALL)
   set(_ycxx_installed ycxx_headers ycxx_ycxx ${_ycxx_consumer_targets})
   if(YCXX_STATIC)
     list(APPEND _ycxx_installed ycxx ycxx_abi)
+    if(TARGET ycxx_wasi_crt)
+      list(APPEND _ycxx_installed ycxx_wasi_crt)
+    endif()
   endif()
   if(YCXX_SHARED)
     list(APPEND _ycxx_installed ycxx_nonshared)

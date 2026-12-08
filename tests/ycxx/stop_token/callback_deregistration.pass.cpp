@@ -7,6 +7,7 @@
 // once on the constructing thread; /12 inside a callback stop_requested() is true and another
 // request_stop() returns false. See support/stop_callback_scenarios.hpp.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <stop_token>
 #include "stop_callback_scenarios.hpp"
 #include "watchdog.hpp"

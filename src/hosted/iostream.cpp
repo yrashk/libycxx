@@ -211,7 +211,7 @@ protected:
     __guard __g(__lock_);
     if (wide_c_io()) {
       const std::wint_t c = std::fgetwc(__f_);
-      if (c == WEOF)
+      if (c == static_cast<std::wint_t>(WEOF))
         return traits_type::eof();
       std::ungetwc(c, __f_);
       return traits_type::to_int_type(static_cast<wchar_t>(c));
@@ -223,7 +223,7 @@ protected:
     int_type c;
     if (wide_c_io()) {
       const std::wint_t __w = std::fgetwc(__f_);
-      c = __w == WEOF ? traits_type::eof() : traits_type::to_int_type(static_cast<wchar_t>(__w));
+      c = __w == static_cast<std::wint_t>(WEOF) ? traits_type::eof() : traits_type::to_int_type(static_cast<wchar_t>(__w));
     } else {
       c = read(true);
     }
@@ -243,7 +243,7 @@ protected:
     has_last_ = false;
     const wchar_t __w = traits_type::to_char_type(c);
     if (wide_c_io())
-      return std::ungetwc(static_cast<std::wint_t>(__w), __f_) == WEOF ? traits_type::eof() : c;
+      return std::ungetwc(static_cast<std::wint_t>(__w), __f_) == static_cast<std::wint_t>(WEOF) ? traits_type::eof() : c;
     char bytes[16];
     std::size_t n = 1;
     bytes[0] = static_cast<char>(__w);
@@ -301,7 +301,7 @@ private:
     wchar_t piece[128];
     while (n != 0) {
       if (*s == L'\0') {
-        if (std::fputwc(L'\0', __f_) == WEOF)
+        if (std::fputwc(L'\0', __f_) == static_cast<std::wint_t>(WEOF))
           return false;
         ++s;
         --n;

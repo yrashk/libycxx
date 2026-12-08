@@ -9,6 +9,7 @@
 // now(); [time.format]/14: a file_time formats as the corresponding sys_time (%Z is "UTC").
 // [filesystems]: file_time_type is file_time<...> ([fs.filesystem.syn]).
 // COUNTERPART: libstdcxx:std/time/clock/file/io.cc
+// REQUIRES: tzdb
 #include <chrono>
 #include <filesystem>
 #include <format>

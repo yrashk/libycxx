@@ -16,6 +16,7 @@
 // An instruction address with no call-site entry may not throw: std::terminate (GCC encodes
 // noexcept this way).
 #include "eh.hpp"
+#include "entry_eh.hpp"
 #include "internal.hpp"
 
 namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __abi {

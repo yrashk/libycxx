@@ -5,6 +5,7 @@
 // sharing one control block may be copied, destroyed and locked concurrently; the object is
 // destroyed exactly once, and lock() yields either an empty or a valid owner.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <memory>
 #include <pthread.h>

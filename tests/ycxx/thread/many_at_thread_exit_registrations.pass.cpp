@@ -14,6 +14,7 @@
 // registrations of each kind. When any of the states becomes ready or any of the mutexes can be
 // locked, every thread_local object of that thread has been destroyed, in reverse order.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <condition_variable>
 #include <future>

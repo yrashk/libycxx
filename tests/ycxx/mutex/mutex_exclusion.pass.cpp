@@ -2,6 +2,7 @@
 // operations ... Prior unlock() operations on the same object shall synchronize with this
 // operation." Mutual exclusion of a non-atomic counter across threads, for every mutex type.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <mutex>
 #include <shared_mutex>
 #include <thread>

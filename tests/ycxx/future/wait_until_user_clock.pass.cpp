@@ -7,6 +7,7 @@
 // by the clock propagates when the call has to wait.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <chrono>
 #include "check.hpp"

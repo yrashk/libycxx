@@ -4,6 +4,7 @@
 // rather than the file it resolves to." [fs.op.canonical]: an absolute path with no dot, dot-dot
 // or symlink elements; error for a missing path. [fs.op.weakly.canonical]: the missing tail is
 // appended lexically-normalized. [fs.op.equivalent]: the same file through two paths.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <system_error>
 #include "check.hpp"

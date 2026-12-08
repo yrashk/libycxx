@@ -5,6 +5,7 @@
 // REQUIRES: hardened
 // EXPECT-TERMINATE: about to violate
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <rcu>
 #include "violation.hpp"
 

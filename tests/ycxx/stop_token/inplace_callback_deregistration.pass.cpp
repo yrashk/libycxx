@@ -6,6 +6,7 @@
 // threads, registration and request_stop from inside a callback). See
 // support/stop_callback_scenarios.hpp.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <stop_token>
 #include "stop_callback_scenarios.hpp"
 #include "watchdog.hpp"

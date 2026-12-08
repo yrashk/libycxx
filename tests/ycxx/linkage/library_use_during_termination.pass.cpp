@@ -17,6 +17,8 @@
 // output and exit status.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <cerrno>
 #include <charconv>
 #include <chrono>

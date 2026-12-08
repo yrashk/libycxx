@@ -10,6 +10,7 @@
 // last exception_ptr is gone.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <exception>
 #include <thread>

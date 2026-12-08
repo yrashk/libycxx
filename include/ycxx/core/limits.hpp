@@ -190,16 +190,20 @@ struct __fp_limits : __limits_base {
   // [numeric.limits.members]: "true if tinyness is detected before rounding" (the processor's).
   static constexpr bool tinyness_before = __cfg::__tinyness_before_rounding;
 
+  static constexpr _Tp __max_value =
+      (_Tp(2) - __pow2<_Tp>(1 - __fmt.digits)) * __pow2<_Tp>(__fmt.__max_exp - 1);
+  static constexpr _Tp __lowest_value = -__max_value;
+  static constexpr _Tp __round_error_value = _Tp(0.5);
+  static constexpr _Tp __infinity_value = static_cast<_Tp>(__builtin_huge_valf());
+  static constexpr _Tp __quiet_nan_value = static_cast<_Tp>(__builtin_nanf(""));
+
   static constexpr _Tp(min)() noexcept { return __pow2<_Tp>(__fmt.__min_exp - 1); }
-  static constexpr _Tp(max)() noexcept {
-    // (2 - 2^(1-digits)) * 2^(max_exp-1), computed without overflow.
-    return (_Tp(2) - __pow2<_Tp>(1 - __fmt.digits)) * __pow2<_Tp>(__fmt.__max_exp - 1);
-  }
-  static constexpr _Tp lowest() noexcept { return -(max)(); }
+  static constexpr _Tp(max)() noexcept { return __max_value; }
+  static constexpr _Tp lowest() noexcept { return __lowest_value; }
   static constexpr _Tp epsilon() noexcept { return __pow2<_Tp>(1 - __fmt.digits); }
-  static constexpr _Tp round_error() noexcept { return _Tp(0.5); }
-  static constexpr _Tp infinity() noexcept { return static_cast<_Tp>(__builtin_huge_valf()); }
-  static constexpr _Tp quiet_NaN() noexcept { return static_cast<_Tp>(__builtin_nanf("")); }
+  static constexpr _Tp round_error() noexcept { return __round_error_value; }
+  static constexpr _Tp infinity() noexcept { return __infinity_value; }
+  static constexpr _Tp quiet_NaN() noexcept { return __quiet_nan_value; }
   static constexpr _Tp signaling_NaN() noexcept { return __make_signaling_nan<_Tp>(); }
   static constexpr _Tp denorm_min() noexcept { return __pow2<_Tp>(__fmt.__min_exp - __fmt.digits); }
 };

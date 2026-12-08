@@ -15,6 +15,7 @@
 // Each error case is checked through both signatures: the ec form sets ec, the other throws
 // filesystem_error ([fs.err.report]).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

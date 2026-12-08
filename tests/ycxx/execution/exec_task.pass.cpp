@@ -9,6 +9,7 @@
 //   The frame is allocated with an allocator passed as allocator_arg, alloc ([task.promise]/14).
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <cstddef>
 #include <memory>

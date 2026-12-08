@@ -3,6 +3,7 @@
 // formatted as an escaped string"; /5 "Let s be p.generic_string<filesystem::path::value_type>()
 // if the g option is used, otherwise p.native(). Writes s into ctx.out(), adjusted according to
 // the path-format-spec."
+// REQUIRES: filesystem
 #include <filesystem>
 #include <format>
 #include <string>

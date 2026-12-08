@@ -4,6 +4,7 @@
 // initialization and destruction happen per thread; threads running concurrently each see
 // their own object.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <pthread.h>
 #include <sched.h>

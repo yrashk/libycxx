@@ -11,6 +11,8 @@
 // environment() with the codeset POSIX reports for the locale "" (nl_langinfo_l(CODESET) of
 // newlocale(LC_CTYPE_MASK, "", 0)), after setting the C locale to the other one.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <cstdlib>
 #include <string>

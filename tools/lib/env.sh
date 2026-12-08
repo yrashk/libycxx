@@ -86,3 +86,165 @@ ycxx_run_config() {
   ycxx_run_suffix=${ycxx_run_suffix}${ycxx_config_name:+-${ycxx_config_name}}
   return 0
 }
+
+# ycxx_is_wasm_target NAME: returns 0 for supported WebAssembly target triples.
+ycxx_is_wasm_target() {
+  case ${1:-} in
+    wasm32-wasip1|wasm64-wasip1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# ycxx_wasmtime_cmd: locates the wasmtime runner ($YCXX_WASMTIME, else wasmtime on PATH) and sets
+# ycxx_wasmtime. Returns 1 with an error message when not found.
+ycxx_wasmtime_cmd() {
+  if [ -n "${YCXX_WASMTIME:-}" ]; then
+    case ${YCXX_WASMTIME} in
+      */*)
+        if [ -f "${YCXX_WASMTIME}" ] && [ -x "${YCXX_WASMTIME}" ]; then
+          ycxx_wasmtime=$YCXX_WASMTIME
+          return 0
+        fi ;;
+      *)
+        ycxx__wt=$(command -v "${YCXX_WASMTIME}" 2>/dev/null || true)
+        case ${ycxx__wt} in
+          /*)
+            if [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
+              ycxx_wasmtime=$YCXX_WASMTIME
+              return 0
+            fi ;;
+        esac ;;
+    esac
+    echo "error: YCXX_WASMTIME='${YCXX_WASMTIME}' not found or not executable" >&2
+    return 1
+  fi
+  ycxx__wt=$(command -v wasmtime 2>/dev/null || true)
+  case ${ycxx__wt} in
+    /*)
+      if [ -f "${ycxx__wt}" ] && [ -x "${ycxx__wt}" ]; then
+        ycxx_wasmtime=wasmtime
+        return 0
+      fi ;;
+  esac
+  echo "error: wasmtime not found on PATH (required to run WebAssembly conformance tests; install wasmtime or set YCXX_WASMTIME)" >&2
+  return 1
+}
+
+# ycxx_wasi_sdk_discover TARGET REPO: resolves WASI sysroot (ycxx_wasi_sysroot) and optional
+# compiler-rt builtins archive (ycxx_wasi_builtins) without hardcoded machine-local paths.
+ycxx_wasi_sdk_discover() {
+  ycxx__target=$1
+  ycxx__repo=$2
+  ycxx_wasi_sysroot=
+  ycxx_wasi_builtins=
+
+  if [ -n "${YCXX_WASI_SYSROOT:-}" ]; then
+    if [ ! -d "${YCXX_WASI_SYSROOT}" ]; then
+      echo "error: YCXX_WASI_SYSROOT='${YCXX_WASI_SYSROOT}' is not a directory" >&2
+      return 1
+    fi
+    ycxx_wasi_sysroot=$YCXX_WASI_SYSROOT
+  elif [ -n "${WASI_SYSROOT:-}" ]; then
+    if [ ! -d "${WASI_SYSROOT}" ]; then
+      echo "error: WASI_SYSROOT='${WASI_SYSROOT}' is not a directory" >&2
+      return 1
+    fi
+    ycxx_wasi_sysroot=$WASI_SYSROOT
+  elif [ -n "${WASI_SDK_PATH:-}" ] && [ -d "${WASI_SDK_PATH}/share/wasi-sysroot" ]; then
+    ycxx_wasi_sysroot=${WASI_SDK_PATH}/share/wasi-sysroot
+  else
+    ycxx__xdg_cache=${XDG_CACHE_HOME:-${HOME:-}/.cache}
+    ycxx__tc=${YCXX_TOOLCHAINS:-${XDG_DATA_HOME:-${HOME:-}/.local/share}/ycxx/toolchains}
+    for ycxx__cand in "${ycxx__repo}/../.cache/wasi-sdk"/wasi-sysroot*; do
+      if [ -d "${ycxx__cand}" ]; then ycxx_wasi_sysroot=${ycxx__cand}; fi
+    done
+    if [ -z "${ycxx_wasi_sysroot}" ]; then
+      for ycxx__cand in "${ycxx__xdg_cache}/wasi-sdk"/wasi-sysroot*; do
+        if [ -d "${ycxx__cand}" ]; then ycxx_wasi_sysroot=${ycxx__cand}; fi
+      done
+    fi
+    if [ -z "${ycxx_wasi_sysroot}" ]; then
+      for ycxx__cand in "${ycxx__tc}"/wasi-sysroot*; do
+        if [ -d "${ycxx__cand}" ]; then ycxx_wasi_sysroot=${ycxx__cand}; fi
+      done
+    fi
+    if [ -z "${ycxx_wasi_sysroot}" ] && [ -d /opt/wasi-sdk/share/wasi-sysroot ]; then
+      ycxx_wasi_sysroot=/opt/wasi-sdk/share/wasi-sysroot
+    fi
+    if [ -z "${ycxx_wasi_sysroot}" ]; then
+      for ycxx__cand in /opt/wasi-sysroot*; do
+        if [ -d "${ycxx__cand}" ]; then ycxx_wasi_sysroot=${ycxx__cand}; fi
+      done
+    fi
+    if [ -z "${ycxx_wasi_sysroot}" ] && [ -d /usr/share/wasi-sysroot ]; then
+      ycxx_wasi_sysroot=/usr/share/wasi-sysroot
+    fi
+  fi
+  if [ -z "${ycxx_wasi_sysroot}" ]; then
+    echo "error: WASI sysroot not found for ${ycxx__target}; set YCXX_WASI_SYSROOT (or WASI_SYSROOT) or configure build/${ycxx__target} manually" >&2
+    return 1
+  fi
+
+  case ${ycxx__target} in
+    wasm64-*) ycxx__arch=wasm64 ycxx__triple=wasm64-unknown-wasip1 ycxx__alt=wasm64-unknown-wasi ;;
+    *)        ycxx__arch=wasm32 ycxx__triple=wasm32-unknown-wasip1 ycxx__alt=wasm32-unknown-wasi ;;
+  esac
+
+  if [ -n "${YCXX_WASI_BUILTINS:-}" ]; then
+    if [ ! -f "${YCXX_WASI_BUILTINS}" ]; then
+      echo "error: YCXX_WASI_BUILTINS='${YCXX_WASI_BUILTINS}' is not a regular file" >&2
+      return 1
+    fi
+    ycxx_wasi_builtins=$YCXX_WASI_BUILTINS
+    return 0
+  fi
+
+  ycxx__cxx=${YCXX_CLANGXX:-clang++-23}
+  for ycxx__rtname in "libclang_rt.builtins-${ycxx__arch}.a" "libclang_rt.builtins.a"; do
+    ycxx__rt=$("${ycxx__cxx}" --target="${ycxx__target}" -print-file-name="${ycxx__rtname}" 2>/dev/null || true)
+    case ${ycxx__rt} in
+      /*) if [ -f "${ycxx__rt}" ]; then ycxx_wasi_builtins=; return 0; fi ;;
+    esac
+  done
+
+  ycxx__sysroot_parent=$(dirname "${ycxx_wasi_sysroot}")
+  ycxx__xdg_cache=${XDG_CACHE_HOME:-${HOME:-}/.cache}
+  if [ -n "${WASI_SDK_PATH:-}" ]; then
+    for ycxx__t in "${ycxx__triple}" "${ycxx__alt}"; do
+      for ycxx__cand in "${WASI_SDK_PATH}/lib/clang"/*/lib/"${ycxx__t}"/libclang_rt.builtins*.a; do
+        if [ -f "${ycxx__cand}" ]; then ycxx_wasi_builtins=${ycxx__cand}; fi
+      done
+      if [ -n "${ycxx_wasi_builtins}" ]; then break; fi
+    done
+  fi
+  if [ -z "${ycxx_wasi_builtins}" ]; then
+    for ycxx__t in "${ycxx__triple}" "${ycxx__alt}"; do
+      for ycxx__cand in "${ycxx__sysroot_parent}"/libclang_rt*/"${ycxx__t}"/libclang_rt.builtins*.a; do
+        if [ -f "${ycxx__cand}" ]; then ycxx_wasi_builtins=${ycxx__cand}; fi
+      done
+      if [ -n "${ycxx_wasi_builtins}" ]; then break; fi
+    done
+  fi
+  if [ -z "${ycxx_wasi_builtins}" ]; then
+    for ycxx__t in "${ycxx__triple}" "${ycxx__alt}"; do
+      for ycxx__cand in "${ycxx__repo}/../.cache/wasi-sdk"/libclang_rt*/"${ycxx__t}"/libclang_rt.builtins*.a; do
+        if [ -f "${ycxx__cand}" ]; then ycxx_wasi_builtins=${ycxx__cand}; fi
+      done
+      if [ -n "${ycxx_wasi_builtins}" ]; then break; fi
+    done
+  fi
+  if [ -z "${ycxx_wasi_builtins}" ]; then
+    for ycxx__t in "${ycxx__triple}" "${ycxx__alt}"; do
+      for ycxx__cand in "${ycxx__xdg_cache}/wasi-sdk"/libclang_rt*/"${ycxx__t}"/libclang_rt.builtins*.a; do
+        if [ -f "${ycxx__cand}" ]; then ycxx_wasi_builtins=${ycxx__cand}; fi
+      done
+      if [ -n "${ycxx_wasi_builtins}" ]; then break; fi
+    done
+  fi
+
+  if [ -z "${ycxx_wasi_builtins}" ]; then
+    echo "error: WASI compiler-rt builtins not found for ${ycxx__target} (and ${ycxx__cxx} does not ship them); set YCXX_WASI_BUILTINS to libclang_rt.builtins.a or configure build/${ycxx__target} manually" >&2
+    return 1
+  fi
+  return 0
+}

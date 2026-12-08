@@ -10,6 +10,7 @@
 // [+-]hhmm (+0000 for zero), %Ez and %Oz the same with a colon; %F %T of a zoned_time equals
 // %F %T of its local time. (Offsets with a seconds part, as in some LMT periods, are skipped for
 // %z: ISO 8601 gives only hours and minutes.)
+// REQUIRES: tzdb
 #include <chrono>
 #include <format>
 #include <string>

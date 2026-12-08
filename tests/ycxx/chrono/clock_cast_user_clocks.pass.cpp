@@ -7,6 +7,7 @@
 // [time.clock.cast.id]/1: clock_time_conversion<C, C> returns t.
 // [time.clock.cast.sys.utc]/1-/2: utc_clock::from_sys / to_sys.
 // A user specialization of clock_time_conversion ([time.clock.conv]) is a direct conversion.
+// REQUIRES: tzdb
 #include <chrono>
 #include <type_traits>
 #include "check.hpp"

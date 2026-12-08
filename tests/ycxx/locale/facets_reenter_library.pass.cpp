@@ -19,6 +19,7 @@
 //     destroyed; its destructor uses locale(), locale::global and a stream.
 // A watchdog ends the test if any of this deadlocks.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <algorithm>
 #include <format>
 #include <locale>

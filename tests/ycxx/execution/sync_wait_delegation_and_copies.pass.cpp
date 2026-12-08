@@ -9,6 +9,7 @@
 // for stopped, and throws for an error.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <execution>
 #include <exception>
 #include <string>

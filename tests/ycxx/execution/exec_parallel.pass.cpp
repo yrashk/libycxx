@@ -6,6 +6,7 @@
 //   each index exactly once.
 //   task_scheduler(sch) type-erases an infallible scheduler; it compares equal to sch.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <atomic>
 #include <mutex>

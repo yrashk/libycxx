@@ -13,6 +13,7 @@
 //     minstd_rand, mt19937, mt19937_64, ranlux24_base, ranlux48_base, ranlux24, ranlux48,
 //     philox4x32, philox4x64 (freestanding), uniform_int_distribution (partially freestanding);
 //     [rand.predef]: the 10000th invocation of a default-constructed engine yields the value given
+// REQUIRES: freestanding-in-hosted
 #include <cerrno>
 #include <charconv>
 #include <cmath>

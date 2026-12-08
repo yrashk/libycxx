@@ -14,6 +14,7 @@
 //   [exec.simple.counting.ctor]/2: destroying a scope in state unused, unused-and-closed or
 //     joined has no effects (the destructors below must not terminate).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <optional>
 #include "check.hpp"

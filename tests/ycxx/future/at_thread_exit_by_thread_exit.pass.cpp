@@ -5,6 +5,7 @@
 // at_thread_exit_program.hpp). The main thread stays blocked, its own state untouched.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <cstdlib>
 #include <thread>
 #include "at_thread_exit_program.hpp"

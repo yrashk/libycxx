@@ -2,6 +2,7 @@
 // terminate is invoked ([except.terminate])."
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <thread>
 #include <exception>
 #include <cstdlib>

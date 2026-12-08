@@ -69,7 +69,7 @@ int main(void) { nl_item i = _NL_TIME_ERA_NUM_ENTRIES; return (int)i == 0; }
   set(nan_line "// _PRINTF_NAN_LEN_MAX: the C library defines it.")
   if(NOT _ycxx_has_printf_nan_len_max)
     set(nan_line "// _PRINTF_NAN_LEN_MAX: not measured (the probe could not run).")
-    if(NOT CMAKE_CROSSCOMPILING)
+    if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
       set(probe ${CMAKE_CURRENT_BINARY_DIR}/c_library_probe/printf_nan.c)
       file(WRITE ${probe} [=[
 #include <math.h>
@@ -101,8 +101,15 @@ int main(void) {
   return 0;
 }
 ]=])
+      set(_ycxx_saved_try_compile_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
+      set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
       try_run(_ycxx_nan_run _ycxx_nan_compile SOURCES ${probe}
               COMPILE_DEFINITIONS -std=c2x RUN_OUTPUT_VARIABLE _ycxx_nan_len)
+      if(_ycxx_saved_try_compile_type)
+        set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_ycxx_saved_try_compile_type}")
+      else()
+        unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+      endif()
       if(_ycxx_nan_compile AND _ycxx_nan_run EQUAL 0 AND _ycxx_nan_len MATCHES "^[0-9]+$")
         set(nan_line "#define _YCXX_C_PRINTF_NAN_LEN_MAX ${_ycxx_nan_len}")
       endif()

@@ -5,6 +5,7 @@
 // returns the value of x.get_id() prior to the assignment. [thread.thread.member]/1 swap.
 // [thread.thread.algorithm]: swap(x, y).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <utility>
 #include "check.hpp"

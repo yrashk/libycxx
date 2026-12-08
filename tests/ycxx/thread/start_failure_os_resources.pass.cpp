@@ -20,6 +20,7 @@
 // UNSUPPORTED-SANITIZER: asan,tsan  the sanitizer runtimes reserve address space of their own and cannot run under a small RLIMIT_AS
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>

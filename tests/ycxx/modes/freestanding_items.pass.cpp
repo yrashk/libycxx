@@ -24,6 +24,7 @@
 //   [iterator.synopsis]; [ranges.syn] views; [algorithm.syn] sort, ranges::find;
 //   [numeric.ops.overview] accumulate, gcd, saturating_add, midpoint; [string.view.synop];
 //   [atomics.syn] atomic, atomic_flag, atomic_ref.
+// REQUIRES: freestanding-in-hosted
 #include <algorithm>
 #include <array>
 #include <atomic>

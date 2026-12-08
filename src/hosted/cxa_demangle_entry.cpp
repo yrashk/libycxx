@@ -8,7 +8,11 @@
 namespace [[__gnu__::__visibility__("hidden")]] __cxxabiv1 {
 extern "C" {
 char* __cxa_demangle(const char* __mangled_name, char* __output_buffer, std::size_t* __length, int* __status) {
+#if _YCXX_HAS_MUSTTAIL
   __attribute__((__musttail__)) return __ycxx_abi_demangle(__mangled_name, __output_buffer, __length, __status);
+#else
+  return __ycxx_abi_demangle(__mangled_name, __output_buffer, __length, __status);
+#endif
 }
 } // extern "C"
 } // namespace __cxxabiv1

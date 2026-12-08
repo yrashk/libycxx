@@ -1,6 +1,7 @@
 // [support.c.headers.other]/1: <stdio.h> places in the global namespace each name <cstdio>
 // places in std ([cstdio.syn]: FILE, fpos_t, size_t and the functions remove ... perror).
 // Only <stdio.h> is included. (The C23 additions: cstdio/c23_conversions.)
+// XFAIL: any-wasi wasi-libc omits L_tmpnam (#175)
 #include <stdio.h>
 
 template <class A, class B>

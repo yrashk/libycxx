@@ -17,6 +17,7 @@
 // or would return the other type's facet.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <atomic>
 #include <locale>
 #include <thread>

@@ -3,6 +3,7 @@
 // characters to the same stream buffer object appear to execute in a total order". Lines
 // written by several threads through their own osyncstreams are never interleaved.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <syncstream>
 #include <sstream>
 #include <thread>

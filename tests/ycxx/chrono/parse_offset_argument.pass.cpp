@@ -9,6 +9,7 @@
 // adjusted by the incoming value of *offset. [time.clock.local]/5: for local_time the parsed
 // offset is assigned but not subtracted; [time.cal.ymd.nonmembers] from_stream likewise
 // assigns only. [time.parse] Table 134: %z is [+|-]hh[mm], %Ez [+|-]h[h][:mm].
+// REQUIRES: tzdb
 #include <chrono>
 #include <sstream>
 #include <string>

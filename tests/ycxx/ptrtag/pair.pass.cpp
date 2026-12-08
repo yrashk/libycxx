@@ -58,7 +58,7 @@ static_assert(layout_ok<PT>);
 static_assert(layout_ok<std::pointer_tag_pair<const char*, 0>>);
 static_assert(layout_ok<std::pointer_tag_pair<void*, 3, Color>>);
 static_assert(layout_ok<std::pointer_tag_pair<Base*, 3, bool>>);
-static_assert(layout_ok<std::pointer_tag_pair<std::uint64_t*, 3, std::uint64_t>>);
+static_assert(layout_ok<std::pointer_tag_pair<std::uint64_t*, 3, std::uintptr_t>>);
 
 // noexcept as declared; the constructors are not declared noexcept ("Throws: Nothing.").
 static_assert(std::is_nothrow_default_constructible_v<PT>);

@@ -1,6 +1,7 @@
 // [print.fun]/1,3,4: print(fmt, args...) and println(...) write to stdout; println() writes a
 // newline (C++26). stdout is redirected to a temporary file with freopen-free dup2 so the
 // output can be checked.
+// XFAIL: any-wasi wasi-libc lacks tmpfile and dup2 (#175)
 #include <print>
 #include <cstdio>
 #include <string>

@@ -18,6 +18,7 @@
 // 3. A chain of 1100 nested directories: recursive_directory_iterator visits each once, and
 //    [fs.op.remove.all]: remove_all removes them all and returns the number removed (1100).
 // REQUIRES: exceptions
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <system_error>

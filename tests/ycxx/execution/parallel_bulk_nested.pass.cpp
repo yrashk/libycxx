@@ -8,6 +8,7 @@
 // Both orders: bulk_chunked over bulk_unchunked and bulk_unchunked over bulk_chunked, plus bulk
 // on top; the value 2 comes out through sync_wait.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <atomic>
 #include <memory>

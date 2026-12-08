@@ -10,6 +10,7 @@
 // [exec.task.scheduler]/1, /13). Only with an environment: without one,
 // [exec.get.compl.sched]/5.2 gives a scheduler no completion scheduler while
 // [exec.run.loop.types]/5 requires one of run_loop's schedule sender (STATUS.md, draft issues).
+// REQUIRES: threads
 #include <execution>
 #include <stop_token>
 #include <type_traits>

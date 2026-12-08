@@ -4,6 +4,7 @@
 // a root-directory), then p2's native pathname. Example 1: path("foo") /= path("") yields
 // "foo/"; path("foo") /= path("/bar") yields "/bar". [fs.path.nonmember]: operator/ is
 // path(lhs) /= rhs. append(first, last) and append(source).
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include <string_view>

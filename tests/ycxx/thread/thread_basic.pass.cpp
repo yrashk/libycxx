@@ -5,6 +5,7 @@
 // join() blocks until completion and synchronizes with it, then get_id() == id() (/4-5);
 // get_id() is the new thread's this_thread::get_id() (/12).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <functional>
 #include <memory>

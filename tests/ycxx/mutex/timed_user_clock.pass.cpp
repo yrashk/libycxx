@@ -13,6 +13,7 @@
 // thrown, so the call cannot obtain ownership.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <mutex>
 #include <shared_mutex>
 #include <thread>

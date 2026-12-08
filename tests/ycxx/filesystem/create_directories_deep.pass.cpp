@@ -8,6 +8,7 @@
 // (POSIX realpath): mkdir may also fail with ENAMETOOLONG when resolving a symbolic link in the
 // path gives an intermediate result longer than PATH_MAX (POSIX mkdir, [ENAMETOOLONG]); Darwin's
 // $TMPDIR is under /var, a symbolic link to /private/var.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <limits.h>
 #include <stdlib.h>

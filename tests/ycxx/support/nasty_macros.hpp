@@ -4201,7 +4201,9 @@
 #define posix_special NASTY_MACRO_posix_special @
 #define possibly_const_range NASTY_MACRO_possibly_const_range @
 #define postfix_proxy NASTY_MACRO_postfix_proxy @
+#if !defined(__wasi__)
 #define pow10 NASTY_MACRO_pow10 @
+#endif
 #define pow2 NASTY_MACRO_pow2 @
 #define pow_common_t NASTY_MACRO_pow_common_t @
 #define pp NASTY_MACRO_pp @

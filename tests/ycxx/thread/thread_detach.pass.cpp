@@ -2,6 +2,7 @@
 // without the calling thread blocking. When detach() returns, *this no longer represents the
 // possibly continuing thread of execution." Postconditions: get_id() == id().
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <thread>
 #include <atomic>
 #include "check.hpp"

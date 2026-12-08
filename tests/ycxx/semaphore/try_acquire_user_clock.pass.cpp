@@ -8,6 +8,7 @@
 // observed.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <semaphore>
 #include <thread>
 #include <chrono>

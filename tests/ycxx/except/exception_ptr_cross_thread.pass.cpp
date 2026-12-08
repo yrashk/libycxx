@@ -5,6 +5,7 @@
 // caught, stored, and rethrown using appropriate library functions".
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <exception>
 #include <stdexcept>
 #include <pthread.h>

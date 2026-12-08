@@ -2,6 +2,7 @@
 // normalization steps), e.g. "foo/./bar/.." -> "foo/" and "foo/.///bar/../" -> "foo/".
 // /3-5: lexically_relative with the draft's examples and its empty-path cases; /8:
 // lexically_proximate returns *this when lexically_relative is empty.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <string>
 #include "check.hpp"

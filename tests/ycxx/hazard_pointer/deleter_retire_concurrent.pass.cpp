@@ -16,6 +16,7 @@
 //   [saferecl.hp.general]/6.3.1: a node a thread protects before retiring its structure's root
 //     (so before the node is retired, by a deleter) survives until that thread ends the epoch.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <hazard_pointer>
 #include <atomic>
 #include <cstdint>

@@ -4,6 +4,7 @@
 // probability false. Otherwise counter == 0."; wait() returns immediately if counter is zero;
 // arrive_and_wait(update) is count_down(update); wait(). Not copyable. constexpr constructor.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <latch>
 #include <thread>
 #include <atomic>

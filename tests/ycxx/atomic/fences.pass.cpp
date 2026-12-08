@@ -3,6 +3,7 @@
 // X and Y ... A is sequenced before X, X modifies M, Y is sequenced before B, and Y reads the
 // value written by X". A message-passing check with relaxed operations and fences.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include "check.hpp"

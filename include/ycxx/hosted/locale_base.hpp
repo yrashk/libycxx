@@ -1032,10 +1032,14 @@ protected:
   }
   virtual string_type do_transform(const __charT* __low, const __charT* __high) const { return string_type(__low, __high); }
   virtual long do_hash(const __charT* __low, const __charT* __high) const {
-    unsigned long h = 14695981039346656037ul; // FNV-1a over the character values
+    constexpr unsigned long __offset =
+        sizeof(unsigned long) >= 8 ? static_cast<unsigned long>(14695981039346656037ull) : 2166136261ul;
+    constexpr unsigned long __prime =
+        sizeof(unsigned long) >= 8 ? static_cast<unsigned long>(1099511628211ull) : 16777619ul;
+    unsigned long h = __offset; // FNV-1a over the character values
     for (; __low != __high; ++__low) {
       h ^= static_cast<unsigned long>(static_cast<make_unsigned_t<__charT>>(*__low));
-      h *= 1099511628211ul;
+      h *= __prime;
     }
     return static_cast<long>(h);
   }

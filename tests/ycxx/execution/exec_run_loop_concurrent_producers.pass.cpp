@@ -10,6 +10,7 @@
 // them; data a producer wrote before starting an operation is visible when it completes.
 // Run under ThreadSanitizer as well.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <memory>
 #include <optional>

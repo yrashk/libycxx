@@ -15,6 +15,7 @@
 //   /1, /13.2, /14-15: bulk_chunked and bulk_unchunked of schedule(copy) go through ts-domain and
 //     run every index once, on the wrapped scheduler's agent (/11-12).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <array>
 #include <cstddef>

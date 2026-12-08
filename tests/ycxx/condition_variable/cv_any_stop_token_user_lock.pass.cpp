@@ -8,6 +8,7 @@
 // whose mutex is a recursive_mutex. The waiter announces itself under the lock, so the request
 // cannot be lost ([thread.condvarany.intwait]/1: the request is observed while registered).
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <stop_token>

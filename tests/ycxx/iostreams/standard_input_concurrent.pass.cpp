@@ -15,6 +15,8 @@
 //   text it extracted consists of characters that were sent (digits, spaces, newlines).
 // Run under TSan this also checks for data races.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <algorithm>
 #include <cstddef>

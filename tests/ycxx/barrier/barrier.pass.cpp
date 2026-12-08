@@ -6,6 +6,7 @@
 // is wait(arrive()).
 // FLAGS: -pthread
 // COUNTERPART: libstdcxx:30_threads/barrier/(1|2).cc
+// REQUIRES: threads
 #include <barrier>
 #include <thread>
 #include <atomic>

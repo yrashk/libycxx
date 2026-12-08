@@ -10,6 +10,7 @@
 // (alloc-dealloc-mismatch, new-delete-type-mismatch).
 // FLAGS: -fPIC
 // SHARED: ../support/linkage/shared_alloc_lib.cpp
+// REQUIRES: shared-libs
 #include <memory>
 #include <new>
 #include <string>

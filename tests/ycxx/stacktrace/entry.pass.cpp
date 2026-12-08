@@ -3,6 +3,7 @@
 // empty entries; native_handle() is stable; description()/source_file() return strings and
 // source_line() a uint_least32_t (empty / 0 when no information is available). All
 // constructors, operator bool, native_handle and comparisons are constexpr and noexcept.
+// REQUIRES: stacktrace
 #include <stacktrace>
 #include <compare>
 #include <concepts>

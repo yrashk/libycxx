@@ -5,6 +5,7 @@
 // have no effect and return future_status::deferred while the function is deferred.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <future>
 #include <thread>
 #include <chrono>

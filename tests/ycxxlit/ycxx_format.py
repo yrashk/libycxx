@@ -85,7 +85,7 @@ FLAGS = re.compile(r'^//\s*FLAGS:(.*)$', re.M)
 FILES = re.compile(r'^//\s*FILES:(.*)$', re.M)
 ARCHIVE = re.compile(r'^//\s*ARCHIVE:(.*)$', re.M)
 SHARED = re.compile(r'^//\s*SHARED:(.*)$', re.M)
-XFAIL = re.compile(r'^//\s*XFAIL(?:-COMPILER)?(?:\[([^\]\n]*)\])?:\s*(gcc|clang|any)(?:-(linux|darwin))?\b(.*)$', re.M)
+XFAIL = re.compile(r'^//\s*XFAIL(?:-COMPILER)?(?:\[([^\]\n]*)\])?:\s*(gcc|clang|any)(?:-(linux|darwin|wasi))?\b(.*)$', re.M)
 UNSUPPORTED_SAN = re.compile(r'^//\s*UNSUPPORTED-SANITIZER:\s*([\w,]+)(.*)$', re.M)
 # libycxx's inline ABI namespace as GCC's diagnostics spell it (std::__y1::span).
 ABI_NAMESPACE = re.compile(r'(?<=\bstd::)__y1::')
@@ -94,6 +94,15 @@ REQUIRES = re.compile(r'^//\s*REQUIRES:(.*)$', re.M)
 MODULES = re.compile(r'^//\s*MODULES:(.*)$', re.M)
 EXPECT_TERMINATE = re.compile(r'^//\s*EXPECT-TERMINATE(?::\s*(.*?))?\s*$', re.M)
 TERMINATING_SIGNALS = {signal.SIGABRT, signal.SIGTRAP, signal.SIGILL}
+# wasmtime exits with 134 (128 + SIGABRT) for all Wasm traps; only an anchored trailing trap
+# block ending in `unreachable` corresponds to abort()/__builtin_trap() (rejecting div0, OOB,
+# null indirect call, normal exit, and spoofed guest output).
+WASM_TRAP_STATUS = 128 + signal.SIGABRT
+WASM_TRAP_BLOCK = re.compile(
+    r'Error: failed to run main module `[^\n]*\n\s*Caused by:\n'
+    r'(?:(?!Error: failed to run main module `)[\s\S])*?wasm trap: ([^\n]+)\s*\Z'
+)
+WASM_UNREACHABLE_TRAP = 'wasm `unreachable` instruction executed'
 RUNTIME_UNSUPPORTED_STATUS = 77
 RUNTIME_UNSUPPORTED = re.compile(r'^UNSUPPORTED:\s*(.*)$', re.M)
 
@@ -107,12 +116,27 @@ MISSING = re.compile(r"fatal error: '?[\w./]+'?:? (file not found|No such file o
 
 
 class YcxxFormat(lit.formats.FileBasedTest):
-    def __init__(self, wrapper, compiler, base_flags, sanitizers=(), features=(), run_env=None):
+    def __init__(self, wrapper, compiler, base_flags, sanitizers=(), features=(), run_env=None,
+                 *, compile_cmd=None, repo=None, runner=(), ar_cmd='ar', link_flags=()):
         # run_env: variables set for the test programs (a sanitizer's options), through env(1) on
-        # the command line, so that each transcript shows them.
+        # the command line (or --env K=V for wasmtime), so that each transcript shows them.
         self.wrapper, self.compiler, self.base_flags = wrapper, compiler, base_flags
-        self.run_prefix = ['env'] + [f'{k}={v}' for k, v in run_env.items()] if run_env else []
-        self.repo = os.path.dirname(os.path.dirname(os.path.abspath(wrapper)))
+        self.compile_cmd = list(compile_cmd) if compile_cmd is not None else [wrapper, compiler]
+        self.link_flags = list(link_flags)
+        self.ar_cmd = ar_cmd
+        if runner:
+            prefix = list(runner)
+            if run_env:
+                env_args = [arg for k, v in run_env.items() for arg in ('--env', f'{k}={v}')]
+                if '--' in prefix:
+                    idx = prefix.index('--')
+                    prefix = prefix[:idx] + env_args + prefix[idx:]
+                else:
+                    prefix += env_args
+            self.run_prefix = prefix
+        else:
+            self.run_prefix = ['env'] + [f'{k}={v}' for k, v in run_env.items()] if run_env else []
+        self.repo = repo if repo is not None else os.path.dirname(os.path.dirname(os.path.abspath(wrapper)))
         self.sanitizers = set(sanitizers)
         # A test program's time limit: 60 s, three times that under a sanitizer (ThreadSanitizer
         # slows programs down 5-15 times and adds a start-up to every process; the tests that
@@ -123,7 +147,7 @@ class YcxxFormat(lit.formats.FileBasedTest):
     def compile(self, args, cwd, expect=''):
         # Diagnostic wording and quotation marks must not depend on the caller's locale.
         # Apply this only to the compiler: test programs keep their original environment.
-        return transcript.run('compile', ['env', 'LC_ALL=C', self.wrapper, self.compiler] + args,
+        return transcript.run('compile', ['env', 'LC_ALL=C'] + self.compile_cmd + args,
                               cwd, 300, expect)
 
     def execute(self, test, lit_config):
@@ -206,13 +230,33 @@ class YcxxFormat(lit.formats.FileBasedTest):
 
     def check_terminated(self, rc, rx, out, ran):
         """EXPECT-TERMINATE: the program was killed by one of TERMINATING_SIGNALS (subprocess reports
-        death by signal N as -N), and printed what the optional regex asks for."""
+        death by signal N as -N), or on WebAssembly trapped via `unreachable` (wasmtime exit 134),
+        and printed what the optional regex asks for."""
+        printed = ran.split('\n', 2)[2] if ran.count('\n') >= 2 else ''
+        if 'wasm' in self.features:
+            if rc != WASM_TRAP_STATUS:
+                how = ('timed out' if rc is None else f'exited with status {rc}' if rc >= 0
+                       else f'was killed by {signal_name(-rc)}')
+                return lit.Test.Result(lit.Test.FAIL, 'expected abnormal termination (wasm unreachable trap); '
+                                       f'the program {how}\n' + out)
+            m = WASM_TRAP_BLOCK.search(printed)
+            if not m:
+                return lit.Test.Result(lit.Test.FAIL, 'expected abnormal termination (wasm unreachable trap); '
+                                       f'exited with status {rc} without a wasmtime trap block\n' + out)
+            trap = m.group(1).strip()
+            if trap != WASM_UNREACHABLE_TRAP:
+                return lit.Test.Result(lit.Test.FAIL, 'expected abnormal termination (wasm unreachable trap); '
+                                       f'the program trapped with: {trap}\n' + out)
+            guest_printed = printed[:m.start()]
+            if rx and not re.search(rx, guest_printed, re.M):
+                return lit.Test.Result(lit.Test.FAIL, 'terminated, but its output does not match '
+                                       f'EXPECT-TERMINATE: {rx}\n' + out)
+            return lit.Test.Result(lit.Test.PASS, '[terminated by wasm unreachable trap, as expected]\n' + out)
         if rc is None or rc >= 0 or -rc not in TERMINATING_SIGNALS:
             how = ('timed out' if rc is None else f'exited with status {rc}' if rc >= 0
                    else f'was killed by {signal_name(-rc)}')
             return lit.Test.Result(lit.Test.FAIL, 'expected abnormal termination (SIGABRT, SIGTRAP or SIGILL); '
                                    f'the program {how}\n' + out)
-        printed = ran.split('\n', 2)[2] if ran.count('\n') >= 2 else ''
         if rx and not re.search(rx, printed, re.M):
             return lit.Test.Result(lit.Test.FAIL, 'terminated, but its output does not match '
                                    f'EXPECT-TERMINATE: {rx}\n' + out)
@@ -239,6 +283,9 @@ class YcxxFormat(lit.formats.FileBasedTest):
             if bad:
                 return lit.Test.Result(lit.Test.FAIL,
                                        f'MODULES: unknown module(s) {" ".join(bad)} ({", ".join(supported)})')
+            if 'wasm' in self.features:
+                return lit.Test.Result(lit.Test.UNSUPPORTED,
+                                       'MODULES: standard library modules are not yet supported on WebAssembly (#175)')
             if os.path.basename(self.wrapper) != 'ycxx-cxx':
                 return lit.Test.Result(lit.Test.UNSUPPORTED, 'MODULES: libycxx\'s modules, not built for the '
                                        f'reference library ({os.path.basename(self.wrapper)})')
@@ -278,7 +325,7 @@ class YcxxFormat(lit.formats.FileBasedTest):
                             return lit.Test.Result(lit.Test.FAIL, 'COMPILE FAILED\n' + out)
                         objs.append(obj)
                     lib = os.path.join(tmp, 'libtest.a')
-                    rc, o = transcript.run('archive', ['ar', 'rcs', lib] + objs, tmp, 60)
+                    rc, o = transcript.run('archive', [self.ar_cmd, 'rcs', lib] + objs, tmp, 60)
                     out += o
                     if rc != 0:
                         return lit.Test.Result(lit.Test.FAIL, 'ARCHIVE FAILED\n' + out)
@@ -290,7 +337,7 @@ class YcxxFormat(lit.formats.FileBasedTest):
                     if rc != 0:
                         return lit.Test.Result(lit.Test.FAIL, 'COMPILE FAILED\n' + out)
                     extra += [so, '-Wl,-rpath,' + tmp]
-                rc, o = self.compile([path] + extra + ['-o', exe] + flags, tmp)
+                rc, o = self.compile([path] + extra + ['-o', exe] + flags + self.link_flags, tmp)
                 out += o
                 if rc != 0:
                     return lit.Test.Result(lit.Test.FAIL, 'COMPILE FAILED\n' + out)

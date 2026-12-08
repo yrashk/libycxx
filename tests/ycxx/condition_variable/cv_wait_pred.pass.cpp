@@ -3,6 +3,7 @@
 // lock is held ("Postconditions: lock.owns_lock() is true and lock.mutex() is locked by the
 // calling thread"). The class is standard-layout, not copyable.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <condition_variable>
 #include <mutex>
 #include <thread>

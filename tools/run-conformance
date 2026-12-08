@@ -40,7 +40,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/tools/lib/ui.sh"
 . "$repo/tools/lib/env.sh"
 if [ $# -lt 2 ]; then
-  echo "usage: tools/run-conformance libcxx|libstdcxx|ycxx gcc|clang [subdirs...] [-- lit args]" >&2
+  echo "usage: tools/run-conformance libcxx|libstdcxx|ycxx gcc|clang|wasm32-wasip1 [subdirs...] [-- lit args]" >&2
   exit 2
 fi
 suite=$1; compiler=$2; shift 2
@@ -51,12 +51,33 @@ case $suite in
   ycxx)      tests=$repo/tests/ycxx ;;
   *) echo "unknown suite $suite" >&2; exit 2 ;;
 esac
-case $compiler in gcc|clang) ;; *) echo "unknown compiler $compiler" >&2; exit 2 ;; esac
+# wasm64-wasip1 joins once the raw-WASI runtime is wired in (#175).
+case $compiler in gcc|clang|wasm32-wasip1) ;; *) echo "unknown compiler $compiler" >&2; exit 2 ;; esac
 if [ "$suite" != ycxx ] && { [ -n "${YCXX_CXXFLAGS:-}${YCXX_CONFIG_NAME:-}" ] || [ "${YCXX_HARDENED:-0}" = 1 ]; }; then
   echo "YCXX_HARDENED, YCXX_CXXFLAGS and YCXX_CONFIG_NAME apply to the own suite (ycxx) only" >&2
   exit 2
 fi
 ycxx_run_config || exit 2
+ycxx_wasmtime=
+if ycxx_is_wasm_target "$compiler"; then
+  if [ "$suite" != ycxx ]; then
+    echo "WebAssembly targets are supported for the own suite (ycxx) only" >&2
+    exit 2
+  fi
+  if [ "${YCXX_STDLIB:-}" = libstdcxx ]; then
+    echo "YCXX_STDLIB=libstdcxx is not supported for WebAssembly targets" >&2
+    exit 2
+  fi
+  if [ "${YCXX_LINKAGE:-static}" = shared ]; then
+    echo "YCXX_LINKAGE=shared is not supported for WebAssembly targets" >&2
+    exit 2
+  fi
+  if [ -n "${SANITIZER:-}" ]; then
+    echo "SANITIZER is not supported for WebAssembly targets" >&2
+    exit 2
+  fi
+  ycxx_wasmtime_cmd || exit 2
+fi
 if [ ! -d "$tests" ]; then
   ui_fail "$suite tests not found" "($tests; tools/fetch-suites downloads them)"
   exit 2
@@ -99,7 +120,8 @@ fi
 # lit test names are "<suite> :: <path relative to the test root>"; filter on the path.
 set -- ${filter:+--filter ":: ($filter)"} --param repo="$repo" --param compiler="$compiler" \
   --param tests="$tests" ${SANITIZER:+--param sanitizer=$SANITIZER} ${libdir:+--param libdir=$libdir} \
-  ${YCXX_STDLIB:+--param stdlib=$YCXX_STDLIB} --param linkage=$linkage "$@"
+  ${YCXX_STDLIB:+--param stdlib=$YCXX_STDLIB} --param linkage=$linkage \
+  ${ycxx_wasmtime:+--param runner="$ycxx_wasmtime"} "$@"
 [ "${YCXX_HARDENED:-0}" = 1 ] && set -- --param hardened=1 "$@"
 if [ -n "${ycxx_config_name}" ]; then
   set -- --param "cxxflags=${YCXX_CXXFLAGS:-}" --param "config=${ycxx_config_name}" "$@"
@@ -123,7 +145,13 @@ ui_info "tests" "$tests"
 case $compiler in
   gcc) ui_info "compiler" "${YCXX_GXX:-g++-16}" ;;
   clang) ui_info "compiler" "${YCXX_CLANGXX:-clang++-23}" ;;
+  *) ui_info "compiler" "${YCXX_CLANGXX:-clang++-23} (--target=$compiler)" ;;
 esac
+runner_ver=
+if [ -n "${ycxx_wasmtime}" ]; then
+  runner_ver=$("${ycxx_wasmtime}" --version 2>/dev/null | head -n 1 || true)
+  ui_info "runner" "${ycxx_wasmtime}${runner_ver:+ (${runner_ver})}"
+fi
 ui_info "log" "$log"
 # The tests link build/<compiler>: bring it up to date first, so that a run never tests a stale
 # library (not for the reference runs, nor with YCXX_LIBDIR naming another build).
@@ -134,8 +162,30 @@ if [ "${YCXX_STDLIB:-}" != libstdcxx ] && [ -z "${YCXX_LIBDIR:-}" ]; then
       [ "${ui_interrupted}" = 0 ] || exit 130
       exit 1
     fi
+  elif ycxx_is_wasm_target "$compiler" && [ ! -f "$repo/build/$compiler/libycxx.a" ]; then
+    ycxx_wasi_sdk_discover "$compiler" "$repo" || exit 2
+    if ! ui_step "configure build/$compiler (WASI)" "$repo/build/test-logs/configure-$compiler-for-$name.log" \
+      cmake -S "$repo" -B "$repo/build/$compiler" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_TOOLCHAIN_FILE="$repo/cmake/ycxx-wasm-toolchain.cmake" \
+        -DYCXX_WASM_TARGET="$compiler" \
+        -DYCXX_PAL=wasi \
+        ${ycxx_wasi_sysroot:+"-DYCXX_WASI_SYSROOT=$ycxx_wasi_sysroot"} \
+        ${ycxx_wasi_builtins:+"-DYCXX_WASI_BUILTINS=$ycxx_wasi_builtins"}; then
+      [ "${ui_interrupted}" = 0 ] || exit 130
+      exit 1
+    fi
+    if ! ui_step "library up to date (build/$compiler)" "$repo/build/test-logs/build-$compiler-for-$name.log" \
+      ninja -C "$repo/build/$compiler"; then
+      [ "${ui_interrupted}" = 0 ] || exit 130
+      exit 1
+    fi
   elif [ ! -f "$repo/build/$compiler/libycxx.a" ]; then
     ui_fail "build/$compiler is not configured" "(tools/test -c $compiler build)"
+    exit 2
+  fi
+  if ycxx_is_wasm_target "$compiler" && [ ! -x "$repo/build/$compiler/bin/ycxx-c++" ]; then
+    ui_fail "build/$compiler/bin/ycxx-c++ not found or not executable" "(reconfigure build/$compiler with YCXX_PAL=wasi)"
     exit 2
   fi
   # A sanitizer run: the instrumented library, configured on first use like build/<compiler>
@@ -162,6 +212,9 @@ if [ "${YCXX_STDLIB:-}" != libstdcxx ] && [ -z "${YCXX_LIBDIR:-}" ]; then
       exit 1
     fi
   fi
+elif ycxx_is_wasm_target "$compiler" && [ -n "${YCXX_LIBDIR:-}" ] && [ ! -x "${YCXX_LIBDIR}/bin/ycxx-c++" ]; then
+  ui_fail "${YCXX_LIBDIR}/bin/ycxx-c++ not found or not executable" "(check YCXX_LIBDIR)"
+  exit 2
 fi
 # -a: lit prints every test's output, passing ones included: the commands the test ran, their
 # exit statuses and durations, and what they printed (tests/ycxxlit/transcript.py). -o: the same
@@ -230,6 +283,7 @@ if [ -f "$base.json" ] || [ -f "$base.journal" ]; then
   [ "$dirty" = 0 ] || commit="$commit (+$dirty uncommitted changes)"
   python3 "$repo/tools/lib/test_report.py" "$base.json" "$base" \
     "suite=$suite" "compiler=$compiler" "compiler version=$($cxx --version 2>/dev/null | head -n 1)" \
+    ${runner_ver:+"runner=$runner_ver"} \
     "library=$cxx_used" "sanitizer=${SANITIZER:-none}" \
     "hardened=$([ "${YCXX_HARDENED:-0}" = 1 ] && echo yes || echo no)" \
     "configuration=${ycxx_config_name:-default}${YCXX_CXXFLAGS:+ ($YCXX_CXXFLAGS)}" "tests=$tests${filter:+ (filter: $filter)}" \

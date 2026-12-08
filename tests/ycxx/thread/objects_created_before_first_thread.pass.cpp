@@ -16,6 +16,8 @@
 // The first thread of each child process is created by a different facility: std::thread,
 // std::jthread, std::async(launch::async) and POSIX pthread_create.
 // FLAGS: -pthread
+// REQUIRES: threads
+// REQUIRES: posix-process
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>

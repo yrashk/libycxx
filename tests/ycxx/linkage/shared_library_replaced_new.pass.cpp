@@ -14,6 +14,7 @@
 // UNSUPPORTED-SANITIZER: asan  the sanitizer runtime's replacement would compete with the test's own (under TSan, tools/ycxx-cxx links no sanitizer allocation functions)
 // SHARED: ../support/linkage/shared_alloc_lib.cpp
 // REQUIRES: exceptions
+// REQUIRES: shared-libs
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>

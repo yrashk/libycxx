@@ -2,6 +2,7 @@
 // element, if a trailing non-root directory-separator is present"; /5 backward traversal is the
 // reverse; /2: a bidirectional iterator with value_type path. begin() == end() for an empty
 // path.
+// REQUIRES: filesystem
 #include <filesystem>
 #include <iterator>
 #include <string>

@@ -6,6 +6,7 @@
 // The results are compared with those computed before the threads started. Meant to be run
 // under TSan.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <cstddef>
 #include <iterator>
 #include <latch>

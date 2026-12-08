@@ -12,6 +12,7 @@
 // - wcout imbued with an ISO-8859-1 locale writes U+00E9 U+00DF as the bytes E9 DF;
 // - wcout imbued with a UTF-8 locale writes them as their UTF-8 sequences;
 // - wcin imbued with an ISO-8859-1 locale reads the bytes E9 DF as U+00E9 U+00DF.
+// REQUIRES: posix-process
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>

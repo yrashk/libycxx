@@ -11,6 +11,7 @@
 // [time.zone.info.local]/2: a local time within a period whose neighbours do not overlap it
 // maps back (to_sys(to_local(t)) == t whenever get_info(local) is unique).
 // [time.zone.db.tzdb]: zones is sorted by name.
+// REQUIRES: tzdb
 #include <chrono>
 #include <string>
 #include "check.hpp"

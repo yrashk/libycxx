@@ -7,6 +7,7 @@
 // destructor that the lock is still held: another thread's try_lock fails. (The exiting thread
 // itself may not try it: [thread.mutex.requirements.mutex.general].)
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <condition_variable>
 #include <mutex>

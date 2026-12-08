@@ -4,6 +4,7 @@
 // fails while another thread holds exclusive ownership. [thread.sharedtimedmutex.requirements]:
 // try_lock_shared_for / until.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <shared_mutex>
 #include <thread>
 #include <atomic>

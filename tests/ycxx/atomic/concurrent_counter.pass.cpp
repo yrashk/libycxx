@@ -2,6 +2,7 @@
 // increments are never lost. [intro.races]/... : RMW operations read the last value in the
 // modification order. Also a CAS loop (Example 1 of [atomics.types.operations]) and fetch_max.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <atomic>
 #include <thread>
 #include <vector>

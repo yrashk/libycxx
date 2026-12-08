@@ -32,6 +32,7 @@
 #include "check.hpp"
 
 // FLAGS: -fno-exceptions
+// REQUIRES: posix-process
 
 template <class F>
 bool returns_normally(F f) {

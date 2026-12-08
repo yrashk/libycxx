@@ -8,6 +8,7 @@
 // Checked in a child process whose output is captured: all of it arrives, in order (narrow
 // output on stdout, wide on stderr: [iostream.objects.overview]/6, a C stream has one
 // orientation).
+// REQUIRES: posix-process
 #include <iostream>
 #include <string>
 #include <type_traits>

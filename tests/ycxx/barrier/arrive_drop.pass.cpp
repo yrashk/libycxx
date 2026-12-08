@@ -6,6 +6,7 @@
 // subsequent phases by one. Then decrements the expected count for the current phase by one."
 // /6: the default completion function has no effects.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <barrier>
 #include <thread>
 #include <atomic>

@@ -12,6 +12,7 @@
 //   [exec.associate]: associate(sndr, token) completes as sndr, or with set_stopped if the
 //     association failed.
 // FLAGS: -pthread
+// REQUIRES: threads
 #include <execution>
 #include <atomic>
 #include <thread>

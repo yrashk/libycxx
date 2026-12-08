@@ -7,6 +7,7 @@
 // is called for any argument that had been locked by a call to lock() or try_lock()."
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <mutex>
 #include <thread>
 #include "check.hpp"

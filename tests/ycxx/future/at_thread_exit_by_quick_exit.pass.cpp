@@ -4,6 +4,7 @@
 // [thread.condition.nonmember]/2), do not run: the at_quick_exit function still sees them pending.
 // FLAGS: -pthread
 // REQUIRES: exceptions
+// REQUIRES: threads
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>

@@ -21,6 +21,7 @@
 //   [saferecl.hp.base]/1,3: the deleters are stateful (Cpp17DefaultConstructible,
 //     Cpp17MoveAssignable function objects); each link is reclaimed with the deleter its own
 //     retire set (/7).
+// REQUIRES: threads
 #include <hazard_pointer>
 #include <atomic>
 #include <cstdint>

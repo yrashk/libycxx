@@ -3,8 +3,8 @@
 // Freestanding <cerrno> has no C library to take them from: the values are std::errc's (the
 // target's errno numbers, ycxx/core/errc.hpp), which the hosted <system_error> checks against the
 // C library's <errno.h>. They must be usable in #if, so they are literals here, one list per C
-// library family (_YCXX_TARGET_DARWIN, config.hpp), checked against errc below. errno itself is
-// not freestanding.
+// library family (_YCXX_TARGET_DARWIN, _YCXX_TARGET_WASI, config.hpp), checked against errc below.
+// errno itself is not freestanding.
 // Hosted <cerrno> includes this after <errno.h> too: each macro is defined only if the C library
 // did not define it, which it may not do under a strict feature-test macro ([cerrno.syn] defines
 // them all; Darwin's <errno.h> hides EOWNERDEAD and ENOTRECOVERABLE under _XOPEN_SOURCE 600,
@@ -240,6 +240,241 @@
 #  endif
 #  ifndef EXDEV
 #    define EXDEV 18
+#  endif
+#elif _YCXX_TARGET_WASI
+#  ifndef E2BIG
+#    define E2BIG 1
+#  endif
+#  ifndef EACCES
+#    define EACCES 2
+#  endif
+#  ifndef EADDRINUSE
+#    define EADDRINUSE 3
+#  endif
+#  ifndef EADDRNOTAVAIL
+#    define EADDRNOTAVAIL 4
+#  endif
+#  ifndef EAFNOSUPPORT
+#    define EAFNOSUPPORT 5
+#  endif
+#  ifndef EAGAIN
+#    define EAGAIN 6
+#  endif
+#  ifndef EALREADY
+#    define EALREADY 7
+#  endif
+#  ifndef EBADF
+#    define EBADF 8
+#  endif
+#  ifndef EBADMSG
+#    define EBADMSG 9
+#  endif
+#  ifndef EBUSY
+#    define EBUSY 10
+#  endif
+#  ifndef ECANCELED
+#    define ECANCELED 11
+#  endif
+#  ifndef ECHILD
+#    define ECHILD 12
+#  endif
+#  ifndef ECONNABORTED
+#    define ECONNABORTED 13
+#  endif
+#  ifndef ECONNREFUSED
+#    define ECONNREFUSED 14
+#  endif
+#  ifndef ECONNRESET
+#    define ECONNRESET 15
+#  endif
+#  ifndef EDEADLK
+#    define EDEADLK 16
+#  endif
+#  ifndef EDESTADDRREQ
+#    define EDESTADDRREQ 17
+#  endif
+#  ifndef EDOM
+#    define EDOM 18
+#  endif
+#  ifndef EEXIST
+#    define EEXIST 20
+#  endif
+#  ifndef EFAULT
+#    define EFAULT 21
+#  endif
+#  ifndef EFBIG
+#    define EFBIG 22
+#  endif
+#  ifndef EHOSTUNREACH
+#    define EHOSTUNREACH 23
+#  endif
+#  ifndef EIDRM
+#    define EIDRM 24
+#  endif
+#  ifndef EILSEQ
+#    define EILSEQ 25
+#  endif
+#  ifndef EINPROGRESS
+#    define EINPROGRESS 26
+#  endif
+#  ifndef EINTR
+#    define EINTR 27
+#  endif
+#  ifndef EINVAL
+#    define EINVAL 28
+#  endif
+#  ifndef EIO
+#    define EIO 29
+#  endif
+#  ifndef EISCONN
+#    define EISCONN 30
+#  endif
+#  ifndef EISDIR
+#    define EISDIR 31
+#  endif
+#  ifndef ELOOP
+#    define ELOOP 32
+#  endif
+#  ifndef EMFILE
+#    define EMFILE 33
+#  endif
+#  ifndef EMLINK
+#    define EMLINK 34
+#  endif
+#  ifndef EMSGSIZE
+#    define EMSGSIZE 35
+#  endif
+#  ifndef ENAMETOOLONG
+#    define ENAMETOOLONG 37
+#  endif
+#  ifndef ENETDOWN
+#    define ENETDOWN 38
+#  endif
+#  ifndef ENETRESET
+#    define ENETRESET 39
+#  endif
+#  ifndef ENETUNREACH
+#    define ENETUNREACH 40
+#  endif
+#  ifndef ENFILE
+#    define ENFILE 41
+#  endif
+#  ifndef ENOBUFS
+#    define ENOBUFS 42
+#  endif
+#  ifndef ENODATA
+#    define ENODATA 77 // [depr.cerrno]
+#  endif
+#  ifndef ENODEV
+#    define ENODEV 43
+#  endif
+#  ifndef ENOENT
+#    define ENOENT 44
+#  endif
+#  ifndef ENOEXEC
+#    define ENOEXEC 45
+#  endif
+#  ifndef ENOLCK
+#    define ENOLCK 46
+#  endif
+#  ifndef ENOLINK
+#    define ENOLINK 47
+#  endif
+#  ifndef ENOMEM
+#    define ENOMEM 48
+#  endif
+#  ifndef ENOMSG
+#    define ENOMSG 49
+#  endif
+#  ifndef ENOPROTOOPT
+#    define ENOPROTOOPT 50
+#  endif
+#  ifndef ENOSPC
+#    define ENOSPC 51
+#  endif
+#  ifndef ENOSR
+#    define ENOSR 78 // [depr.cerrno]
+#  endif
+#  ifndef ENOSTR
+#    define ENOSTR 79 // [depr.cerrno]
+#  endif
+#  ifndef ENOSYS
+#    define ENOSYS 52
+#  endif
+#  ifndef ENOTCONN
+#    define ENOTCONN 53
+#  endif
+#  ifndef ENOTDIR
+#    define ENOTDIR 54
+#  endif
+#  ifndef ENOTEMPTY
+#    define ENOTEMPTY 55
+#  endif
+#  ifndef ENOTRECOVERABLE
+#    define ENOTRECOVERABLE 56
+#  endif
+#  ifndef ENOTSOCK
+#    define ENOTSOCK 57
+#  endif
+#  ifndef ENOTSUP
+#    define ENOTSUP 58
+#  endif
+#  ifndef ENOTTY
+#    define ENOTTY 59
+#  endif
+#  ifndef ENXIO
+#    define ENXIO 60
+#  endif
+#  ifndef EOPNOTSUPP
+#    define EOPNOTSUPP 58
+#  endif
+#  ifndef EOVERFLOW
+#    define EOVERFLOW 61
+#  endif
+#  ifndef EOWNERDEAD
+#    define EOWNERDEAD 62
+#  endif
+#  ifndef EPERM
+#    define EPERM 63
+#  endif
+#  ifndef EPIPE
+#    define EPIPE 64
+#  endif
+#  ifndef EPROTO
+#    define EPROTO 65
+#  endif
+#  ifndef EPROTONOSUPPORT
+#    define EPROTONOSUPPORT 66
+#  endif
+#  ifndef EPROTOTYPE
+#    define EPROTOTYPE 67
+#  endif
+#  ifndef ERANGE
+#    define ERANGE 68
+#  endif
+#  ifndef EROFS
+#    define EROFS 69
+#  endif
+#  ifndef ESPIPE
+#    define ESPIPE 70
+#  endif
+#  ifndef ESRCH
+#    define ESRCH 71
+#  endif
+#  ifndef ETIME
+#    define ETIME 80 // [depr.cerrno]
+#  endif
+#  ifndef ETIMEDOUT
+#    define ETIMEDOUT 73
+#  endif
+#  ifndef ETXTBSY
+#    define ETXTBSY 74
+#  endif
+#  ifndef EWOULDBLOCK
+#    define EWOULDBLOCK 6
+#  endif
+#  ifndef EXDEV
+#    define EXDEV 75
 #  endif
 #else
 #  ifndef E2BIG

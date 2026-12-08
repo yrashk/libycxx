@@ -12,7 +12,7 @@ namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __det
 inline const char* __rtti_name(const char* __stored) noexcept {
   if constexpr (__cfg::__rtti_non_unique_bit)
     return reinterpret_cast<const char*>(reinterpret_cast<__UINTPTR_TYPE__>(__stored) &
-                                         ~(static_cast<__UINTPTR_TYPE__>(1) << 63));
+                                         ~(static_cast<__UINTPTR_TYPE__>(1) << (__cfg::__rtti_non_unique_bit ? 63 : 0)));
   return __stored;
 }
 }} // namespace __ycxx::__detail

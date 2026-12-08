@@ -10,8 +10,8 @@ namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] ycxx { inline namespace 
 
 /** @brief Copyable owning function wrapper with configurable inline storage and no heap fallback.
  *
- * Include `<ycxx/functional.hpp>`; this is a libycxx extension, not a member of `std` and not
- * exported by `import std;`. Only function signatures of the form `R(Args...)` are supported.
+ * Include `<ycxx/functional.hpp>` or import `ycxx.extensions.functional`.
+ * Only function signatures of the form `R(Args...)` are supported.
  *
  * Targets must be copy constructible, nothrow move constructible, callable as `T&`, and fit
  * Capacity bytes at Alignment alignment. Unsuitable targets are rejected by constraints.

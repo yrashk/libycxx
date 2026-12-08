@@ -1765,6 +1765,12 @@ Wording problems found while writing the spec-derived tests (tests/ycxx), not ye
 `full.yml`, DECISIONS §15) fails on a regression of a ratio to libstdc++ beyond 30% that repeats
 in two confirmation runs; `bench/baseline.json` holds the ratios.
 
+`<ycxx/cstring.hpp>` provides the opt-in `ycxx::memset_up_to` for short byte fills. It uses
+masked stores when compiled for AVX-512BW and the ordinary compiler builtin on other targets,
+for lengths above the supplied hint, and for lengths the compiler already knows.
+`ycxx.extensions.cstring` and `ycxx.extensions.functional` expose the two groups separately.
+`import ycxx.extensions;` exposes both through the same declarations as their headers.
+
 Second pass (2026-10-07), largest changes (libycxx / libstdc++, GCC / Clang; libycxx / libc++):
 
 | benchmark | before | after | vs libc++ before -> after |

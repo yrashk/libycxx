@@ -3,7 +3,7 @@
 #   demo_shared   examples/demo.cpp linked with ycxx::shared: needs libycxx.so.0.<minor>
 #   demo_static   the same with ycxx::static: needs no libycxx
 #   demo_default  the same with ycxx::ycxx: the default kind, static
-#   modules_shared  examples/modules.cpp (import std.compat;) with ycxx::shared_modules
+#   modules_shared  examples/modules.cpp (std.compat and extension modules) with ycxx::shared_modules
 # With -DBOTH=ON a target links both kinds (through a dependency), which CMake must refuse (the
 # YCXX_LINKAGE interface property).
 cmake_minimum_required(VERSION 3.28)

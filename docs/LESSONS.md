@@ -7,3 +7,9 @@ move the rule into DECISIONS or AGENTS.md and leave the entry here pointing to i
 
 Each entry: a short title, the issue or PR, what happened, what it cost, and the rule that
 avoids it.
+
+- **Test extension modules in isolation ([#180](https://github.com/yrashk/libycxx/issues/180)).**
+  Importing `std` supplied placement allocation declarations that masked a GCC lookup failure
+  when constructing a callable from `ycxx.extensions.functional` alone. Use a runtime test
+  that imports only the leaf and constructs a target. The module keeps the allocation
+  declarations reachable through non-exported using-declarations.

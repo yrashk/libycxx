@@ -10,7 +10,7 @@
 # --libdir=DIR: the build of libycxx to use instead (its archives, generated headers and link
 # options), e.g. an instrumented one, build/<compiler>-tsan (DECISIONS §6.8); $YCXX_LIBDIR
 # does the same.
-# --std-modules[=DIR]: `import std;` and `import std.compat;` use the modules tools/ycxx-modules
+# --std-modules[=DIR]: the standard and extension imports use the modules tools/ycxx-modules
 # built in DIR (default build/<compiler>/modules; shared mode: build/<compiler>-shared/modules), and
 # a link includes their objects.
 # $YCXX_CXX_LOG=DIR: also record each command this runs in DIR, one file per invocation (the

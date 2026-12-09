@@ -293,17 +293,20 @@
 #if __has_include(<ycxx/generated/hosted_layers.hpp>)
 #  include <ycxx/generated/hosted_layers.hpp>
 // The C library layer decides how libycxx was compiled: hosted with it, freestanding without
-// (__ycxx::__headers adds -ffreestanding then). Raw WASI (wasm64-wasip1) has no external C
-// sysroot and accepts both hosted (__STDC_HOSTED__ == 1) and freestanding compilation modes.
+// (__ycxx::__headers adds -ffreestanding then). Raw WASI (wasm32-wasip1 without sysroot,
+// wasm64-wasip1) and linux-ycxx have no external C sysroot and accept both hosted
+// (__STDC_HOSTED__ == 1) and freestanding compilation modes.
 #  if _YCXX_LAYER_CLIB && !__STDC_HOSTED__
 #    error "libycxx was configured with the 'clib' hosted layer (the C library), but this translation unit is compiled freestanding"
-#  elif !_YCXX_LAYER_CLIB && __STDC_HOSTED__ && !_YCXX_TARGET_WASI
+#  elif !_YCXX_LAYER_CLIB && __STDC_HOSTED__ && !_YCXX_TARGET_WASI && !defined(__ycxx_linux__)
 #    error "libycxx was configured without the 'clib' hosted layer: compile freestanding (-ffreestanding -nostdinc, as ycxx::headers does)"
 #  endif
 #endif
-// When compiling hosted on wasm64-wasip1 without a configured hosted_layers.hpp on the include
-// path, default to the raw wasi_snapshot_preview1 layer set (matching cmake/ycxx-hosted-layers.cmake).
-#if !defined(_YCXX_LAYER_CLIB) && _YCXX_TARGET_WASI && defined(__wasm64__) && __STDC_HOSTED__
+// When compiling hosted on WASI without a configured hosted_layers.hpp and without an external
+// C sysroot (wasm64-wasip1, or wasm32-wasip1 when <stdio.h> is unavailable), or on a zero-libc
+// linux-ycxx target, default to the PAL-backed raw hosted layer set (yrashk/libycxx#187).
+#if !defined(_YCXX_LAYER_CLIB) && __STDC_HOSTED__ && \
+    ((_YCXX_TARGET_WASI && (defined(__wasm64__) || !__has_include(<stdio.h>))) || defined(__ycxx_linux__))
 #  define _YCXX_LAYER_ABORT 1
 #  define _YCXX_LAYER_MEMORY 1
 #  define _YCXX_LAYER_CONSOLE 1
@@ -329,9 +332,9 @@
 #else
 #  define _YCXX_HOSTED 0
 #endif
-// Raw WASI preview 1 hosted mode without an external C library (wasm64-wasip1): enables
-// libycxx's minimal raw-WASI <cstdio> and std::getenv support in libycxx.a.
-#if _YCXX_TARGET_WASI && defined(_YCXX_LAYER_CLIB) && !_YCXX_LAYER_CLIB
+// Zero-libc PAL-backed hosted mode (raw WASI preview 1 on wasm32/wasm64 and linux-ycxx):
+// enables libycxx's minimal PAL-backed <cstdio> and std::getenv support in libycxx.a.
+#if (_YCXX_TARGET_WASI || defined(__ycxx_linux__)) && defined(_YCXX_LAYER_CLIB) && !_YCXX_LAYER_CLIB
 #  define _YCXX_WASI_RAW 1
 #else
 #  define _YCXX_WASI_RAW 0

@@ -17,6 +17,7 @@ using std::div;
 using std::ldiv;
 using std::lldiv;
 using std::bsearch;
+using std::qsort;
 using std::memalignment;
 #  if _YCXX_HOSTED
 using std::free_sized;

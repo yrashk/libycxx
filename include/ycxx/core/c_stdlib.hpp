@@ -10,6 +10,12 @@
 // different entities and does not conflict. Every function here is a template with a defaulted
 // parameter, like <cmath>'s, so such a C function wins ties under `using namespace std;`. qsort
 // is defined here; abs, div, bsearch and memalignment are shared with the hosted header.
+//
+// atexit, at_quick_exit and qsort come twice, for a function of C and of C++ language linkage
+// ([cstdlib.syn]); the C-linkage overloads drop out where the compiler makes the two function
+// types one (ycxx/core/c_bsearch.hpp). The environment's functions take the C-linkage type, and
+// the C++-linkage handlers are passed on as that type: the two linkages call the same way on every
+// target libycxx supports.
 #pragma once
 
 #include <ycxx/config.hpp>
@@ -25,15 +31,15 @@
 namespace [[__gnu__::__visibility__("default")]] __ycxx { namespace __detail::__c_rt {
 #if _YCXX_TARGET_DARWIN
 [[noreturn]] void abort() noexcept __asm__("_abort");
-int atexit(void (*__func)()) noexcept __asm__("_atexit");
-int at_quick_exit(void (*__func)()) noexcept __asm__("_at_quick_exit");
+int atexit(__c_atexit_handler* __func) noexcept __asm__("_atexit");
+int at_quick_exit(__c_atexit_handler* __func) noexcept __asm__("_at_quick_exit");
 [[noreturn]] void exit(int status) __asm__("_exit");
 [[noreturn]] void __exit_now(int status) noexcept __asm__("__Exit");
 [[noreturn]] void quick_exit(int status) noexcept __asm__("_quick_exit");
 #else
 [[noreturn]] void abort() noexcept __asm__("abort");
-int atexit(void (*__func)()) noexcept __asm__("atexit");
-int at_quick_exit(void (*__func)()) noexcept __asm__("at_quick_exit");
+int atexit(__c_atexit_handler* __func) noexcept __asm__("atexit");
+int at_quick_exit(__c_atexit_handler* __func) noexcept __asm__("at_quick_exit");
 [[noreturn]] void exit(int status) __asm__("exit");
 [[noreturn]] void __exit_now(int status) noexcept __asm__("_Exit");
 [[noreturn]] void quick_exit(int status) noexcept __asm__("quick_exit");
@@ -62,11 +68,23 @@ template <class = void>
   ::__ycxx::__detail::__c_rt::abort();
 }
 template <class = void>
-inline int atexit(void (*__func)()) noexcept {
+inline int atexit(::__ycxx::__detail::__atexit_handler* __func) noexcept {
+  return ::__ycxx::__detail::__c_rt::atexit(
+      reinterpret_cast<::__ycxx::__detail::__c_atexit_handler*>(__func));
+}
+template <class _Tp = void>
+  requires ::__ycxx::__detail::__linkage_in_function_type<_Tp>
+inline int atexit(::__ycxx::__detail::__c_atexit_handler* __func) noexcept {
   return ::__ycxx::__detail::__c_rt::atexit(__func);
 }
 template <class = void>
-inline int at_quick_exit(void (*__func)()) noexcept {
+inline int at_quick_exit(::__ycxx::__detail::__atexit_handler* __func) noexcept {
+  return ::__ycxx::__detail::__c_rt::at_quick_exit(
+      reinterpret_cast<::__ycxx::__detail::__c_atexit_handler*>(__func));
+}
+template <class _Tp = void>
+  requires ::__ycxx::__detail::__linkage_in_function_type<_Tp>
+inline int at_quick_exit(::__ycxx::__detail::__c_atexit_handler* __func) noexcept {
   return ::__ycxx::__detail::__c_rt::at_quick_exit(__func);
 }
 template <class = void>
@@ -88,9 +106,14 @@ inline char* getenv(const char* name) noexcept {
 }
 #endif
 
-// Heapsort: no recursion, no allocation, O(n log n) comparisons.
-template <class = void>
-void qsort(void* base, size_t __nmemb, size_t size, int (*__compar)(const void*, const void*)) {
+}} // namespace std
+
+namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __detail {
+// Heapsort: no recursion, no allocation, O(n log n) comparisons. compar's exceptions propagate
+// ([alg.c.library]/4).
+template <class _Cmp>
+void __heap_qsort(void* base, std::size_t __nmemb, std::size_t size, _Cmp* __compar) {
+  using std::size_t;
   auto* b = static_cast<unsigned char*>(base);
   auto at = [&](size_t i) { return b + i * size; };
   auto swap = [&](size_t i, size_t __j) {
@@ -123,5 +146,17 @@ void qsort(void* base, size_t __nmemb, size_t size, int (*__compar)(const void*,
     swap(0, end);
     __sift_down(0, end);
   }
+}
+}} // namespace __ycxx::__detail
+
+namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] std { inline namespace __y1 {
+template <class = void>
+void qsort(void* base, size_t __nmemb, size_t size, ::__ycxx::__detail::__compare_pred* __compar) {
+  ::__ycxx::__detail::__heap_qsort(base, __nmemb, size, __compar);
+}
+template <class _Tp = void>
+  requires ::__ycxx::__detail::__linkage_in_function_type<_Tp>
+void qsort(void* base, size_t __nmemb, size_t size, ::__ycxx::__detail::__c_compare_pred* __compar) {
+  ::__ycxx::__detail::__heap_qsort(base, __nmemb, size, __compar);
 }
 }} // namespace std

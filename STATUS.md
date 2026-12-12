@@ -1129,7 +1129,11 @@ compilers; `visit_format_arg.pass.cpp` needs `EOF` from `constexpr_char_traits.h
   `gmtime_r`, `localtime_r` and `timespec_getres` from the C library. `abs`, `labs`, `llabs`,
   `div`, `ldiv`, `lldiv`, `bsearch` (the const/non-const pair), `imaxabs` and `imaxdiv` are
   libycxx's own in both namespaces: `<cstdlib>`/`<cinttypes>` hide the C library's declarations
-  (DECISIONS §3). `<stdlib.h>`, `<inttypes.h>`, `<string.h>`, `<complex.h>` and `<tgmath.h>` are
+  (DECISIONS §3). `qsort`, `bsearch`, `atexit` and `at_quick_exit` have an overload for a
+  callback of C and of C++ language linkage ([cstdlib.syn]); a C++-linkage callback is passed to
+  the C library's function as the C type. Where the compiler makes the two function types one
+  (GCC, Clang, ycxx outside `-fcompat=spec`), libycxx's own C-linkage overloads drop out
+  (`ycxx/core/c_bsearch.hpp`). `<stdlib.h>`, `<inttypes.h>`, `<string.h>`, `<complex.h>` and `<tgmath.h>` are
   libycxx's (the global names of [support.c.headers.other]; `<complex.h>`/`<tgmath.h>` are
   `<complex>`/`<cmath>` in C++). Freestanding (`-ffreestanding`), `<cstdlib>`/`<cstring>`/`<cwchar>`
   are libycxx's own code, and the termination functions forward to the environment's.

@@ -33,6 +33,25 @@ inline void free_sized(void* ptr, size_t) noexcept {
 template <class = void>
 inline void free_aligned_sized(void* ptr, size_t, size_t) noexcept {
   ::free(ptr);
+}
+
+// The overloads of atexit, at_quick_exit ([support.start.term]) and qsort ([alg.c.library]) for a
+// function of C++ language linkage (atexit-handler, compare-pred; [cstdlib.syn]). The C library's
+// take only the C-linkage type, which a compiler that keeps the linkages apart (ycxx in
+// -fcompat=spec, [dcl.link]/1) does not convert to. They pass the pointer on as the C type: the
+// two linkages call the same way on every target libycxx supports. Templates, so that where the
+// compiler makes the two types one, the C library's non-template functions win ties.
+template <class = void>
+inline int atexit(::__ycxx::__detail::__atexit_handler* func) noexcept {
+  return ::atexit(reinterpret_cast<::__ycxx::__detail::__c_atexit_handler*>(func));
+}
+template <class = void>
+inline int at_quick_exit(::__ycxx::__detail::__atexit_handler* func) noexcept {
+  return ::at_quick_exit(reinterpret_cast<::__ycxx::__detail::__c_atexit_handler*>(func));
+}
+template <class = void>
+inline void qsort(void* base, size_t nmemb, size_t size, ::__ycxx::__detail::__compare_pred* compar) {
+  ::qsort(base, nmemb, size, reinterpret_cast<::__ycxx::__detail::__c_compare_pred*>(compar));
 }"""),
     "cstring": ("string.h", "memcpy memccpy memmove strcpy strncpy strdup strndup strcat strncat memcmp strcmp "
                 "strcoll strncmp strxfrm strcspn strspn strtok memset strerror strlen",
@@ -320,8 +339,8 @@ MACROS = {"cwchar": version_macro("WCHAR") + [
 GLOBAL = {"cstdlib": [
     "#if YCXX_HOSTED",
     "// atexit, at_quick_exit: noexcept ([support.start.term]), whether or not the C library's",
-    "// declarations say so; theirs are renamed while its header is read (C_RENAMED). One declaration",
-    "// serves both handler linkages (the compilers do not distinguish them in function types).",
+    "// declarations say so; theirs are renamed while its header is read (C_RENAMED). These take a",
+    "// c-atexit-handler ([cstdlib.syn]); std's templates below take an atexit-handler.",
     "extern \"C\" int atexit(void (*func)(void)) noexcept;",
     "extern \"C\" int at_quick_exit(void (*func)(void)) noexcept;",
     "// strfromd/strfromf/strfroml (C23 7.24.1.3) for C libraries without them, in the hosted runtime",
@@ -409,7 +428,7 @@ C_RENAMED_COMMENT = [
 # The C headers libycxx wraps (include/<name>.h, generated below): in C++ the wrapper includes the
 # <c...> header and adds to the global namespace the names that header declares itself.
 H_WRAPPERS = {
-    "stdlib.h": ("cstdlib", ["abs", "labs", "llabs", "div", "ldiv", "lldiv", "bsearch", "memalignment"],
+    "stdlib.h": ("cstdlib", ["abs", "labs", "llabs", "div", "ldiv", "lldiv", "bsearch", "qsort", "memalignment"],
                  [("YCXX_HOSTED", ["free_sized", "free_aligned_sized"]),
                   ("YCXX_HOSTED && !YCXX_C_HAS_STRFROM", ["strfromd", "strfromf", "strfroml"])]),
     "inttypes.h": ("cinttypes", ["imaxabs", "imaxdiv"], []),

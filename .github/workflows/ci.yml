@@ -1,9 +1,26 @@
 name: ci
 
 on:
+  # Mixed changes still run the compiler jobs.
+  pull_request:
+    paths-ignore:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - 'tools/apidocs/**'
+      - 'tools/gen-apidocs'
+      - 'tools/gen-site-snippets'
+      - 'tools/similarity/templates/**'
+      - 'examples/library/**'
   push:
     branches: [main]
-  pull_request:
+    paths-ignore:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - 'tools/apidocs/**'
+      - 'tools/gen-apidocs'
+      - 'tools/gen-site-snippets'
+      - 'tools/similarity/templates/**'
+      - 'examples/library/**'
 
 # One run per PR (or branch): a new push cancels the PR's run still in progress. macOS runners are
 # scarce and shared with the account's other repositories.

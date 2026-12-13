@@ -146,7 +146,7 @@ class Archive:
         body = text[a:b]
         body = body[:body.rstrip().rfind('</div>')]
         oldid = re.search(r'title=([^&"]+)&amp;oldid=(\d+)', text)
-        return title, body, (oldid.group(2) if oldid else None)
+        return html.unescape(title), body, (oldid.group(2) if oldid else None)
 
     @staticmethod
     def _drop_div(body, cls):
@@ -218,11 +218,15 @@ class Archive:
 <base target="_blank">
 </head>
 <body class="cppref">
-<p class="cppref-notice">{NOTICE}: <a href="{live}" target="_blank" rel="noopener">the original page ↗</a>{rev}, from the offline archive of {self.version[:4]}-{self.version[4:6]}-{self.version[6:]} (<a href="{root}cppref/LICENSE.txt" target="_self">licence and attribution</a>).</p>
+<header class="archive-bar"><a href="{root}api/index.html" target="_self"><img src="{root}assets/logo-mark.svg" alt="" width="26" height="26">libycxx</a><span>cppreference archive</span><a href="{live}" rel="noopener">Original →</a></header>
+<p class="cppref-notice">{NOTICE}: <a href="{live}" target="_blank" rel="noopener">the original page →</a>{rev}, from the offline archive of {self.version[:4]}-{self.version[4:6]}-{self.version[6:]} (<a href="{root}cppref/LICENSE.txt" target="_self">licence and attribution</a>).</p>
+<div class="archive-layout">
 <main class="cppref-article">
 <h1>{html.escape(title)}</h1>
 {body}
 </main>
+</div>
+<script src="{root}assets/archive.js"></script>
 </body>
 </html>
 '''

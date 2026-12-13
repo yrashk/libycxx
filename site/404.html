@@ -9,35 +9,15 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/martian-mono-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/instrument-sans-latin-standard-normal.woff2) format("woff2-variations"),url(/fonts/instrument-sans-latin-standard-normal.woff2) format("woff2")}
-@font-face{font-family:"Martian Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(/fonts/martian-mono-latin-standard-normal.woff2) format("woff2-variations"),url(/fonts/martian-mono-latin-standard-normal.woff2) format("woff2")}
-:root{--bg:#fff;--fg:#14171c;--muted:#5d6672;--rule:#e4e7eb;--side:#fafbfc;--accent:#1d5fd1;
-  --sans:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --mono:"Martian Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1116;--fg:#dce3ea;--muted:#9aa5b2;--rule:#1f2731;--side:#10151b;--accent:#6aa5ff}}
-:root[data-theme="dark"]{--bg:#0d1116;--fg:#dce3ea;--muted:#9aa5b2;--rule:#1f2731;--side:#10151b;--accent:#6aa5ff}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:17px/1.6 var(--sans)}
-header{background:var(--side);border-bottom:1px solid var(--rule);padding:14px 24px}
-.brand{display:inline-flex;align-items:center;gap:10px;color:var(--fg);font:700 19px/1 var(--sans);text-decoration:none}
-.brand img{display:block;flex-shrink:0}
-main{flex:1;display:grid;place-items:center;padding:48px 16px}
-main div{max-width:30em}
-.code{font:700 13px/1 var(--mono);color:var(--accent);letter-spacing:.08em;margin:0 0 12px}
-h1{font:700 32px/1.15 var(--mono);letter-spacing:-.035em;margin:0 0 12px}
-p{color:var(--muted);margin:0 0 20px}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline}
-</style>
-</head>
-<body>
-<header><a class="brand" href="/"><img src="/assets/logo-mark.svg" width="28" height="28" alt="">libycxx</a></header>
-<main><div>
-<p class="code">404 · NOT FOUND</p>
-<h1>No such page</h1>
-<p>This address is not part of libycxx.org.</p>
-<p><a href="/">Back to libycxx.org</a> · <a href="https://github.com/yrashk/libycxx">github.com/yrashk/libycxx</a></p>
-</div></main>
-</body>
-</html>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/landing.css">
+</head><body><div class="mobile-bar"><a class="brand" href="/index.html"><img src="/assets/logo-mark.svg" width="28" height="28" alt="">libycxx</a><nav class="shortcuts"><a href="/api/index.html">API reference</a><a href="/index.html#coverage">Coverage</a><a href="/index.html#matrix">Platforms</a></nav><a class="sibling" href="https://ycxx.org/">ycxx <span aria-hidden="true">→</span></a><div class="theme-pick" role="group" aria-label="Colour theme"><button type="button" data-theme-pick="system" aria-pressed="true" aria-label="System theme" title="Follow the system"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg></button><button type="button" data-theme-pick="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.06 1.06M11.74 11.74l1.06 1.06M3.2 12.8l1.06-1.06M11.74 4.26l1.06-1.06"/></svg></button><button type="button" data-theme-pick="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1z"/></svg></button></div><a class="gh-icon" aria-label="libycxx on GitHub" href="https://github.com/yrashk/libycxx"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><details><summary>Contents</summary><ul class="toc"><li><a href="/index.html#overview"><span>01</span>What it is</a></li><li><a href="/index.html#coverage"><span>02</span>What is implemented</a></li><li><a href="/index.html#approach"><span>03</span>How it is built</a></li><li><a href="/index.html#testing"><span>04</span>How it is tested</a></li><li><a href="/index.html#matrix"><span>05</span>Platform and compiler matrix</a></li><li><a href="/index.html#start"><span>06</span>Getting started</a></li><li><a href="/index.html#status"><span>07</span>Status and limitations</a></li><li><a href="/api/index.html"><span>API</span>API reference</a></li><li><a href="/similarity/index.html"><span>SIM</span>Similarity analysis</a></li><li><a href="https://github.com/yrashk/libycxx"><span>GH</span>GitHub</a></li></ul></details></div>
+
+<main class="lost">
+<div><div class="label">Error 404</div><h1>Page not found</h1>
+<p class="lede">Browse the standard library by header or search for a declaration.</p>
+<div class="actions"><a class="primary" href="/api/">API reference →</a><a href="/">Home</a></div></div>
+<img width="300" height="204" src="/assets/catalog.svg" alt="">
+</main>
+<script src="/assets/theme.js"></script><script src="/assets/reading.js"></script>
+</body></html>

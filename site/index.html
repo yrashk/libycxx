@@ -95,9 +95,68 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 </style>
 <link rel="preload" href="fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/martian-mono-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/landing.css">
 </head>
 <body>
-<div class="mobile-bar"><a class="brand" href="#"><img src="assets/logo-mark.svg" width="28" height="28" alt="">libycxx</a><div class="theme-pick" role="group" aria-label="Colour theme"><button type="button" data-theme-pick="system" aria-pressed="true" aria-label="System theme" title="Follow the system"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg></button><button type="button" data-theme-pick="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.06 1.06M11.74 11.74l1.06 1.06M3.2 12.8l1.06-1.06M11.74 4.26l1.06-1.06"/></svg></button><button type="button" data-theme-pick="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1z"/></svg></button></div><details><summary>Contents</summary><ul class="toc"><li><a href="#overview"><span>01</span>What it is</a></li><li><a href="#coverage"><span>02</span>What is implemented</a></li><li><a href="#approach"><span>03</span>How it is built</a></li><li><a href="#testing"><span>04</span>How it is tested</a></li><li><a href="#matrix"><span>05</span>Platform and compiler matrix</a></li><li><a href="#start"><span>06</span>Getting started</a></li><li><a href="#status"><span>07</span>Status and limitations</a></li><li><a href="api/index.html"><span>API</span>API reference</a></li><li><a href="similarity/index.html"><span>SIM</span>Similarity analysis</a></li><li><a href="https://github.com/yrashk/libycxx"><span>GH</span>GitHub</a></li></ul></details></div>
+<div class="mobile-bar"><a class="brand" href="#"><img src="assets/logo-mark.svg" width="28" height="28" alt="">libycxx</a><nav class="shortcuts"><a href="api/index.html">API reference</a><a href="#coverage">Coverage</a><a href="#matrix">Platforms</a></nav><a class="sibling" href="https://ycxx.org/">ycxx <span aria-hidden="true">→</span></a><div class="theme-pick" role="group" aria-label="Colour theme"><button type="button" data-theme-pick="system" aria-pressed="true" aria-label="System theme" title="Follow the system"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg></button><button type="button" data-theme-pick="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.06 1.06M11.74 11.74l1.06 1.06M3.2 12.8l1.06-1.06M11.74 4.26l1.06-1.06"/></svg></button><button type="button" data-theme-pick="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1z"/></svg></button></div><a class="gh-icon" aria-label="libycxx on GitHub" href="https://github.com/yrashk/libycxx"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><details><summary>Contents</summary><ul class="toc"><li><a href="#overview"><span>01</span>What it is</a></li><li><a href="#coverage"><span>02</span>What is implemented</a></li><li><a href="#approach"><span>03</span>How it is built</a></li><li><a href="#testing"><span>04</span>How it is tested</a></li><li><a href="#matrix"><span>05</span>Platform and compiler matrix</a></li><li><a href="#start"><span>06</span>Getting started</a></li><li><a href="#status"><span>07</span>Status and limitations</a></li><li><a href="api/index.html"><span>API</span>API reference</a></li><li><a href="similarity/index.html"><span>SIM</span>Similarity analysis</a></li><li><a href="https://github.com/yrashk/libycxx"><span>GH</span>GitHub</a></li></ul></details></div>
+<div class="opening">
+  <div class="intro">
+    <div class="edition">libycxx &nbsp; / &nbsp; v0.1.0</div>
+    <h1>The C++26<br>standard library<span>.</span></h1>
+    <p>An independent implementation of the C++ working draft, with its own ABI runtime. Use it with GCC, Clang, or ycxx.</p>
+    <div class="actions"><a class="primary" href="api/index.html">Browse the API <span>→</span></a><a href="#start">Get started</a></div>
+  </div>
+  <div class="drawing"><img src="assets/assembly.svg" alt="" width="580" height="460"></div>
+</div>
+<div class="bench" aria-label="Standard library examples" role="region">
+  <div class="tools"><strong>Library examples</strong>
+    <form action="api/index.html" role="search"><input aria-label="Search the API" name="q" placeholder="Search std::" required><button aria-label="Search">→</button></form>
+  </div>
+  <div class="switches" hidden><button aria-pressed="true">ranges</button><button>expected</button><button>print</button></div>
+  <div class="sample" data-copy>
+    <!-- snippet: examples/library/ranges.cpp --><pre><code class="lang-cpp">#include &lt;print&gt;
+#include &lt;ranges&gt;
+
+<span class="t-k">int</span> <span class="t-f">main</span>() {
+  <span class="t-k">for</span> (<span class="t-k">int</span> n : std::views::<span class="t-f">iota</span>(1, 4))
+    std::<span class="t-f">println</span>(<span class="t-s">"{}"</span>, n);
+}</code></pre>
+    <div><strong>std::views::iota</strong><p>Count from 1 up to, but excluding, 4. This prints 1, 2 and 3 on separate lines.</p><a href="api/index.html?q=iota">Look up iota →</a></div>
+  </div>
+  <div class="sample" data-copy hidden>
+    <!-- snippet: examples/library/expected.cpp --><pre><code class="lang-cpp">#include &lt;expected&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+
+<span class="t-k">int</span> <span class="t-f">main</span>() {
+  std::expected&lt;<span class="t-k">int</span>, std::string&gt; n =
+      std::<span class="t-f">unexpected</span>(<span class="t-s">"missing"</span>);
+  std::<span class="t-f">println</span>(<span class="t-s">"{}"</span>, n.<span class="t-f">value_or</span>(42));
+}</code></pre>
+    <div><strong>std::expected</strong><p>Return a value or an error. Here the result holds an error, so value_or supplies 42.</p><a href="api/index.html?q=expected">Look up expected →</a></div>
+  </div>
+  <div class="sample" data-copy hidden>
+    <!-- snippet: examples/library/print.cpp --><pre><code class="lang-cpp">#include &lt;print&gt;
+
+<span class="t-k">int</span> <span class="t-f">main</span>() {
+  std::<span class="t-f">println</span>(<span class="t-s">"0x{:04X}"</span>, 42);
+}</code></pre>
+    <div><strong>std::println</strong><p>Format 42 as four hexadecimal digits in uppercase. The result is 0x002A followed by a newline.</p><a href="api/index.html?q=println">Look up println →</a></div>
+  </div>
+</div>
+
+<div class="builder" hidden>
+  <div class="machine"><img src="assets/terminal.svg" alt="" width="320" height="213"></div>
+  <form>
+    <h2>Build your first example</h2>
+    <p>Run a program that imports the standard library on Linux or macOS.</p>
+    <fieldset><legend>Compiler</legend><label><input type="radio" name="platform" value="0" checked><span>Clang 23</span></label><label><input type="radio" name="platform" value="1"><span>GCC 16</span></label></fieldset>
+
+    <div class="command"><code aria-live="polite"></code><button type="button" aria-live="polite">Copy</button></div>
+    <p class="hint"></p>
+    <a href="#start">Prerequisites and setup →</a>
+  </form>
+</div>
 <div class="layout">
 <aside class="side" aria-label="Contents">
 <nav class="fam" aria-label="Projects"><a href="https://ycxx.org/">ycxx</a><a href="index.html" aria-current="true">libycxx</a></nav>
@@ -111,9 +170,8 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 </div>
 </aside>
 <main>
-<p class="label">Spec sheet · libycxx 0.1.0</p>
-<h1>An independent C++26 standard library, <em>written from the draft</em></h1>
-<p class="lede">An independent C++26 standard library for GCC, Clang, and ycxx, implemented from the working draft, with its own Itanium C++ ABI runtime. Freestanding, hosted, and available through <code>import std;</code>.</p>
+<div class="label">Library overview</div>
+<div class="progress-head"><h2>Inside libycxx</h2><a href="api/index.html">API reference →</a></div>
 <div class="sheet">
 <div class="cell"><dl class="facts"><div><dt>Standard</dt><dd>C++26 (the current working draft), C++26 only</dd></div><div><dt>Compilers</dt><dd>the latest GCC, Clang, and ycxx (<a href="#matrix">matrix</a>)</dd></div><div><dt>Platforms</dt><dd>Linux, macOS, and WebAssembly (WASI Preview 1); freestanding on bare metal and <code>wasm32</code>/<code>wasm64</code> (<a href="#matrix">matrix</a>)</dd></div><div><dt>Layers</dt><dd>freestanding core · hosted library · platform abstraction layer</dd></div><div><dt>ABI runtime</dt><dd>its own: exceptions, RTTI, <code>dynamic_cast</code>, guards</dd></div><div><dt>Modules</dt><dd><code>import std;</code> and <code>import std.compat;</code></dd></div></dl></div>
 <div class="cell"><figure class="code"><figcaption>hello.cpp</figcaption><!-- snippet: examples/quickstart/hello.cpp --><pre><code class="lang-cpp"><span class="t-k">import</span> std;
@@ -354,7 +412,12 @@ assistant.</p>
 <div class="sec-head"><span class="no">05</span><h2>Platform and compiler matrix</h2></div>
 
 <p class="lead">GCC 16.2 and Clang 23.1 on Linux, macOS, and WebAssembly (WASI Preview 1); freestanding checks cover bare-metal ELF and WebAssembly targets.</p>
-<p>The matrix distinguishes recorded passes from untested configurations and known gaps, with dates and references to <a href="https://github.com/yrashk/libycxx/blob/HEAD/STATUS.md">STATUS.md</a>. Modules are tested on Linux only.</p>
+<p>A dash means the check was not run. Find dates and known gaps in <a href="https://github.com/yrashk/libycxx/blob/HEAD/STATUS.md">STATUS.md</a>. Modules are tested on Linux only.</p>
+<div class="platforms" role="group" aria-label="Filter platform results" hidden>
+  <button aria-pressed="true">Linux</button><button aria-pressed="false">macOS</button>
+  <button aria-pressed="false">WASI</button><button aria-pressed="false">Freestanding</button>
+  <button aria-pressed="false">All</button>
+</div>
 <details class="more"><summary>Full platform and compiler matrix</summary>
 <div class="table-wrap">
 <table class="data matrix">
@@ -499,5 +562,8 @@ defects noticed along the way, and what comes next.</p>
 })();
 </script>
 <script src="assets/theme.js"></script>
+<script src="assets/reading.js"></script>
+<script src="assets/platforms.js"></script>
+<script src="assets/landing.js"></script>
 </body>
 </html>

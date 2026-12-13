@@ -35,7 +35,7 @@
   function entityLink(q, rel, short) {
     var a = el('a', { href: API + rel });
     if (API + rel === here) a.setAttribute('aria-current', 'page');
-    var leaf = short ? q.split('::').pop() : q;
+    var leaf = short ? q.replace(/^(?:[a-zA-Z0-9_]+::)+/, '') : q;
     a.textContent = leaf;
     return a;
   }
@@ -66,7 +66,7 @@
       box.appendChild(d);
     });
     var on = box.querySelector('[aria-current=page]') || box.querySelector('details.cur');
-    if (on) on.scrollIntoView({ block: 'center' });
+    if (on) box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
   }
   function fillNamespaces(nav) {
     var box = document.getElementById('idx-n');
@@ -74,7 +74,7 @@
     var members = {};
     Object.keys(nav.headers).forEach(function (h) {
       nav.headers[h].forEach(function (it) {
-        var ns = it[0].split('::').slice(0, -1).join('::');
+        var ns = it[3] || it[0].split('::').slice(0, -1).join('::');
         (members[ns] = members[ns] || {})[it[0]] = it;
       });
     });
@@ -207,6 +207,8 @@
     document.body.classList.toggle('menu-open', on);
     menu.setAttribute('aria-expanded', on ? 'true' : 'false');
   }
+  // A search from the home page lands in the sidebar, collapsed on small screens.
+  if (q && q.value) openMenu(true);
   if (menu) menu.addEventListener('click', function () { openMenu(!document.body.classList.contains('menu-open')); });
 
   // ---- the cppreference pane ---------------------------------------------------------------
@@ -244,7 +246,7 @@
     document.querySelectorAll('.ref-facts > div').forEach(function (d) { if (!/cppreference/i.test(d.textContent)) dl.appendChild(d.cloneNode(true)); });
     if (label) { var row = el('div'); row.appendChild(el('dt', null, 'Kind')); row.appendChild(el('dd', null, label)); dl.insertBefore(row, dl.firstChild); }
     box.appendChild(dl);
-    var a = el('a', { class: 'big', href: link.href, target: '_blank', rel: 'noopener' }, 'Open on cppreference.com ↗');
+    var a = el('a', { class: 'big', href: link.href, target: '_blank', rel: 'noopener' }, 'Open on cppreference.com →');
     box.appendChild(a);
     return box;
   }
@@ -311,4 +313,64 @@
     }
     e.preventDefault();
   });
+})();
+
+// Filter this page independently of the global symbol lookup in the sidebar.
+(() => {
+  const article = document.querySelector('.ref');
+  if (!article) return;
+  const index = article.classList.contains('ref-index');
+  const selector = index ? '.header-grid li' : '.members tbody tr, .entity-list li';
+  const rows = [...article.querySelectorAll(selector)];
+  if (rows.length >= 6) {
+    const sections = [...new Set(rows.map(row => row.closest('.ref-sec')))];
+    const field = document.createElement('label');
+    field.className = 'ref-filter';
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = index ? 'Filter headers' : 'Filter names and declarations';
+    input.setAttribute('aria-label', input.placeholder);
+    const total = document.createElement('output');
+    total.setAttribute('aria-live', 'polite');
+    field.append(input, total);
+    sections[0].before(field);
+    const terms = rows.map(row => row.textContent.toLowerCase());
+    function filter() {
+      const query = input.value.toLowerCase().trim();
+      let matches = 0;
+      rows.forEach((row, i) => {
+        row.hidden = !terms[i].includes(query);
+        if (!row.hidden) matches++;
+      });
+      sections.forEach(section => {
+        const visible = section.querySelectorAll('.members tbody tr:not([hidden]), .entity-list li:not([hidden]), .header-grid li:not([hidden])').length;
+        section.hidden = !visible;
+        const count = section.querySelector('h2 .count');
+        if (count) count.textContent = visible;
+      });
+      total.textContent = matches ? matches + ' / ' + rows.length : 'No matches';
+    }
+    filter();
+    input.addEventListener('input', filter);
+  }
+  for (const section of article.querySelectorAll('.syn')) {
+    const snippets = [...section.querySelectorAll('pre.cpp')];
+    if (!snippets.length) continue;
+    const copy = document.createElement('button');
+    copy.className = 'copy-decl';
+    const label = snippets.length > 1 ? 'Copy overloads' : 'Copy declaration';
+    copy.textContent = label;
+    copy.setAttribute('aria-live', 'polite');
+    section.querySelector('h2').append(copy);
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(snippets.map(el => el.textContent).join('\n'));
+        copy.textContent = 'Copied';
+      } catch {
+        window.getSelection().selectAllChildren(section.querySelector('.syn-code, .ovl'));
+        copy.textContent = 'Selected';
+      }
+      setTimeout(() => { copy.textContent = label; }, 1800);
+    };
+  }
 })();

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 204" fill="none" stroke="#222327" stroke-linejoin="round" stroke-width="1.5">
+ <defs>
+  <pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#999" stroke-width="1"/></pattern>
+  <g id="card" transform="skewY(26.565)">
+   <path d="M0 0h12v-10h34V0h86v62H0Z" fill="#fffdf6"/>
+   <path d="M12 -10h34V0H12Z" fill="#386dff"/>
+   <path d="M14 14h56M14 23h92m-92 8h67" stroke="#929395" stroke-width="2"/>
+  </g>
+ </defs>
+ <path d="M10 88l215 107M81 198l206-103M8 135L241 18M30 23l255 128" stroke="#999" stroke-dasharray="3 5" stroke-width="1"/>
+ <path d="M20 131l136 68 126-63-136-68Z" fill="url(#shade)" stroke="none"/>
+ <path d="M36 64l96-48 140 70-96 48Z" fill="#153ead"/>
+ <use href="#card" x="124" y="15"/><use href="#card" x="108" y="23"/>
+ <use href="#card" x="92" y="31"/><use href="#card" x="76" y="39"/>
+ <use href="#card" x="60" y="47"/><use href="#card" x="44" y="55"/>
+ <path d="M36 64l140 70v60L36 124Z" fill="#3168fb"/>
+ <path d="M176 134l96-48v60l-96 48Z" fill="#173ca8"/>
+ <g transform="matrix(1 .5 0 1 66 93)">
+  <rect width="80" height="32" rx="3" fill="#131a30"/>
+  <path d="M4 4h72v24H4Z" fill="#fffdf6"/>
+  <text x="40" y="21" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle" stroke="none" fill="#202124">std::</text>
+ </g>
+</svg>

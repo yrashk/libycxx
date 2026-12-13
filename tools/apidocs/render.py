@@ -802,17 +802,20 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
     for h in sorted(public):
         clause = (syn.get(h, '') or 'other').split('.')[0]
         groups.setdefault(h[0] if not syn.get(h) else clause, []).append(h)
+    picks = ''.join(
+        f'<a href="{canonical[q].rel}">{html.escape(q)}</a>'
+        for q in ('std::vector', 'std::expected', 'std::println', 'std::ranges::sort') if q in canonical)
     body = ['<article class="ref ref-index">',
-            '<header class="ref-head"><p class="label">API reference · libycxx</p><h1 class="ref-name"><span class="ref-leaf">The C++26 standard library, as libycxx declares it</span></h1>',
-            '<p class="lede">Every entity the <code>std</code> module exports, plus the public <code>ycxx</code> extensions, with its synopsis as libycxx declares it. '
-            'Each page names the header, the section of the working draft '
-            'and the cppreference page; the specification itself is the draft.</p>',
-            f'<dl class="facts ref-facts"><div><dt>Headers</dt><dd>{len(public)}</dd></div>'
-            f'<div><dt>Entities</dt><dd>{len(top):,} at namespace scope, {len(canonical):,} with members</dd></div>'
-            f'<div><dt>Draft</dt><dd><a href="https://eel.is/c++draft/">eel.is/c++draft</a>, revision <code>{draft.get("revision", "")[:10]}</code></dd></div>'
-            '<div><dt>Build</dt><dd><code>find_package(libycxx)</code> and <code>ycxx::ycxx</code> or <code>ycxx::modules</code> in CMake '
-            '(<a href="<!--ycxx:root-->index.html#start">getting started</a>)</dd></div></dl></header>',
-            '<section class="ref-sec" aria-labelledby="ix-headers"><h2 id="ix-headers">Headers</h2><ul class="header-grid">']
+            '<header class="ref-head"><div class="library-intro"><div><p class="label">libycxx · C++26</p>'
+            '<h1 class="ref-name">API reference</h1>'
+            f'<p class="lede">Explore {len(public)} headers and {len(canonical):,} declarations, including members and public libycxx extensions.</p>'
+            '<p class="ref-links"><a href="https://eel.is/c++draft/">Working draft</a> '
+            f'<code>{draft.get("revision", "")[:10]}</code> · <a href="<!--ycxx:root-->index.html#start">CMake setup →</a></p></div>'
+            '<img src="<!--ycxx:root-->assets/catalog.svg" width="300" height="204" alt=""></div>'
+            f'<nav class="picks" aria-label="Selected declarations">{picks}</nav></header>',
+            '<section class="ref-sec" aria-labelledby="ix-headers"><h2 id="ix-headers">Headers</h2>'
+            '<p class="note">Counts show entities at namespace scope. Select a header to browse its declarations.</p>'
+            '<ul class="header-grid">']
     for h in sorted(public):
         n = len(by_header.get(h, []))
         body.append(f'<li><a href="headers/{h}.html"><code>&lt;{h}&gt;</code><span>{n}</span></a></li>')
@@ -838,8 +841,8 @@ def render(work, out, draft, cppref, cppref_out, headers, repo=None, exported=No
     # The sidebar's index and the search index.
     nav = {'headers': {}, 'namespaces': []}
     for h in sorted(public):
-        nav['headers'][h] = [[display_q(pg.q), pg.rel, group_of(pg.label)[0]] for pg in sorted(by_header.get(h, []), key=lambda p: p.q.lower())
-                             if '<' not in pg.q]
+        nav['headers'][h] = [[display_q(pg.q), pg.rel, group_of(pg.label)[0], display_q(split_scope(pg.q)[0][:-2])]
+                             for pg in sorted(by_header.get(h, []), key=lambda p: p.q.lower())]
     nav['namespaces'] = [[pg.q, pg.rel] for pg in namespaces]
     (out / 'nav.json').write_text(json.dumps(nav, separators=(',', ':')), encoding='utf-8')
     search = [[display_q(pg.q), pg.label, pg.rel, pg.header or ''] for pg in sorted(canonical.values(), key=lambda p: (p.q.count('::'), len(p.q), p.q))

@@ -1,6 +1,6 @@
 name: pages
 
-# Publishes site/ (libycxx.org) to GitHub Pages. Runs only for the main branch: on a push to
+# Publishes site/ (libycxx.org) to GitHub Pages. Deploys only from main: on a push to
 # main that changes the site or what the API reference is generated from (the headers, the std
 # module's export list, tools/gen-apidocs and its templates), or by hand (workflow_dispatch)
 # with main selected. A dispatch on any other branch is skipped by the job's condition.
@@ -13,10 +13,21 @@ name: pages
 # a "report unavailable" page is published instead, never stale numbers; the leak check of the
 # committed similarity files runs last and turns the run red without holding back the deploy.
 on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'tools/apidocs/**'
+      - 'tools/gen-apidocs'
+      - 'tools/gen-site-snippets'
+      - 'tools/similarity/templates/**'
+      - 'examples/library/**'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
     paths:
       - 'site/**'
+      - 'examples/library/**'
+      - 'tools/gen-site-snippets'
       - 'include/**'
       - 'modules/std.cppm'
       - 'tools/gen-apidocs'
@@ -29,15 +40,37 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  check-site:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: '3.13'
+      - name: Check website examples and similarity files
+        run: |
+          uv run --no-project python tools/gen-site-snippets --check
+          uv run --script tools/similarity/leakcheck --quick
+      - name: Build and check the API reference
+        run: |
+          uv run --no-project python tools/gen-apidocs --install -j 4
+          uv run --no-project python tools/apidocs/check_extensions.py
+
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment:

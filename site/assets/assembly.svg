@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 460" fill="none">
+ <defs>
+ <linearGradient id="ink" x2="1" y2="1"><stop stop-color="#518aff"/><stop offset=".8" stop-color="#2159ec"/></linearGradient>
+ <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path stroke="#18191b" stroke-opacity=".35" d="M0 0v4"/></pattern>
+ <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle r="1" cx="6" cy="6" fill="#858585" opacity=".45"/></pattern>
+ <g id="pin"><path d="M0 0v18" stroke="#191919" stroke-width="5"/><path d="M-1 0v17" stroke="#ffad54" stroke-width="2"/></g>
+ <g id="trace" stroke-width="1.5" stroke="currentColor"><path d="M0 0v32l8 8v18"/><circle cx="8" cy="61" r="3"/></g>
+ <g id="bus"><use href="#trace" x="-45" y="-143"/><use href="#trace" x="-36" y="-139"/><use href="#trace" x="-27" y="-135"/><use href="#trace" x="-18" y="-143"/><use href="#trace" x="-9" y="-139"/><use href="#trace" x="0" y="-135"/><use href="#trace" x="9" y="-143"/><use href="#trace" x="18" y="-139"/><use href="#trace" x="27" y="-135"/><use href="#trace" x="36" y="-143"/><use href="#trace" x="45" y="-139"/></g>
+ <g id="circuit"><use href="#bus" transform="rotate(0)"/><use href="#bus" transform="rotate(90)"/><use href="#bus" transform="rotate(180)"/><use href="#bus" transform="rotate(270)"/></g>
+ <g id="stud"><circle r="7" fill="#222"/><circle r="5" stroke="#ccc"/><path d="M-3 3l6 -6" stroke="#aaa"/></g>
+ </defs>
+ <path d="M0 177l528 264M48 24l532 266M0 290L532 24M52 441l528-264M290 0v460" stroke="#909090" opacity=".55" stroke-dasharray="4 5"/>
+ <path d="M290 207l222 111-222 111L68 318Z" fill="url(#dots)"/>
+ <path d="M88 76v256M492 76v256M290 5v430" stroke="#969696" stroke-dasharray="2 5"/>
+ <path d="M290 215l204 102-204 102L86 317Z" fill="url(#hatch)" opacity=".42"/>
+ <g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 322)">
+ <path fill="#272727" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#111" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="#38393a" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 286)">
+ <path fill="#eeeae1" d="M-192 0l192 96.0v35L-192 35Z"/>
+ <path fill="#c9c7c0" d="M192 0L0 96.0v35L192 35Z"/>
+ <path fill="#fffdf6" d="M0 -96.0L192 0 0 96.0 -192 0Z"/></g><path d="M290 386l191 -95.5" stroke="#99958f"/><path d="M290 390l191 -95.5" stroke="#99958f"/><path d="M290 398l191 -95.5" stroke="#99958f"/><path d="M290 403l191 -95.5" stroke="#99958f"/><path d="M290 409l191 -95.5" stroke="#99958f"/><path d="M290 412l191 -95.5" stroke="#99958f"/><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 281)">
+ <path fill="#272727" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#111" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="#38393a" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><path d="M91 281l199 99.5v47L91 328Z" fill="#272727" stroke="#191919" stroke-width="1.5"/><text transform="matrix(1 .5 0 1 110 319)" font-family="monospace" font-weight="bold" font-size="19" fill="white">&lt;array&gt;</text><path d="M253 363v43m7 -40v43" stroke="white" stroke-width="3"/><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 236)">
+ <path fill="#eeeae1" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#c9c7c0" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="#fffdf6" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 200)">
+ <path fill="#eeeae1" d="M-192 0l192 96.0v35L-192 35Z"/>
+ <path fill="#c9c7c0" d="M192 0L0 96.0v35L192 35Z"/>
+ <path fill="#fffdf6" d="M0 -96.0L192 0 0 96.0 -192 0Z"/></g><path d="M290 300l191 -95.5" stroke="#99958f"/><path d="M290 304l191 -95.5" stroke="#99958f"/><path d="M290 312l191 -95.5" stroke="#99958f"/><path d="M290 317l191 -95.5" stroke="#99958f"/><path d="M290 323l191 -95.5" stroke="#99958f"/><path d="M290 326l191 -95.5" stroke="#99958f"/><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 195)">
+ <path fill="#eeeae1" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#c9c7c0" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="#fffdf6" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><path d="M91 195l199 99.5v47L91 242Z" fill="#eeeae1" stroke="#191919" stroke-width="1.5"/><text transform="matrix(1 .5 0 1 110 233)" font-family="monospace" font-weight="bold" font-size="19" fill="#222">&lt;vector&gt;</text><path d="M253 277v43m7 -40v43" stroke="#222" stroke-width="3"/><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 150)">
+ <path fill="#2159ec" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#1236a9" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="url(#ink)" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 114)">
+ <path fill="#eeeae1" d="M-192 0l192 96.0v35L-192 35Z"/>
+ <path fill="#c9c7c0" d="M192 0L0 96.0v35L192 35Z"/>
+ <path fill="#fffdf6" d="M0 -96.0L192 0 0 96.0 -192 0Z"/></g><path d="M290 214l191 -95.5" stroke="#99958f"/><path d="M290 218l191 -95.5" stroke="#99958f"/><path d="M290 226l191 -95.5" stroke="#99958f"/><path d="M290 231l191 -95.5" stroke="#99958f"/><path d="M290 237l191 -95.5" stroke="#99958f"/><path d="M290 240l191 -95.5" stroke="#99958f"/><g stroke="#1b1b1d" stroke-linejoin="round" stroke-width="1.4" transform="translate(290 109)">
+ <path fill="#2159ec" d="M-199 0l199 99.5v6L-199 6Z"/>
+ <path fill="#1236a9" d="M199 0L0 99.5v6L199 6Z"/>
+ <path fill="url(#ink)" d="M0 -99.5L199 0 0 99.5 -199 0Z"/></g><path d="M91 109l199 99.5v47L91 156Z" fill="#2159ec" stroke="#191919" stroke-width="1.5"/><text transform="matrix(1 .5 0 1 110 147)" font-family="monospace" font-weight="bold" font-size="19" fill="white">&lt;ranges&gt;</text><path d="M253 191v43m7 -40v43" stroke="white" stroke-width="3"/><g transform="matrix(.68 .34 -.68 .34 290 109)"><rect width="260" height="260" x="-130" y="-130" stroke="white" opacity=".65"/></g>
+ <!-- Each layer follows the cover's 2:1 edges. The gaps reveal the blue surface. -->
+ <g transform="translate(290 109)" stroke="#fff" stroke-linejoin="round" stroke-linecap="round" stroke-width="11">
+   <path d="M0 -60 L64 -28 0 4 -64 -28Z" fill="#fff"/>
+   <path d="M-64 0 L0 32 64 0 M-64 28 L0 60 64 28" fill="none"/>
+ </g>
+ <path d="M83 76h10m-5 -5v10" stroke="#929292"/><path d="M487 76h10m-5 -5v10" stroke="#929292"/><path d="M83 332h10m-5 -5v10" stroke="#929292"/><path d="M487 332h10m-5 -5v10" stroke="#929292"/><path d="M285 439h10m-5 -5v10" stroke="#929292"/></svg>

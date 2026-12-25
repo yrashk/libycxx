@@ -1905,6 +1905,30 @@ template <__ycxx::__detail::__simd_vec_type _Vp>
 constexpr _Vp rotr(const _Vp& __v, int s) noexcept {
   return __ycxx::__detail::__simd_build<_Vp>([&](int i) { return std::rotr(__v[i], s); });
 }
+#if _YCXX_PROPOSAL_P4010
+template <__ycxx::__detail::__simd_vec_type _V0, __ycxx::__detail::__simd_vec_type _V1>
+  requires(__ycxx::__detail::__simd_unsigned_element<typename _V0::value_type> && integral<typename _V1::value_type> &&
+           _V0::size() == _V1::size() && sizeof(typename _V0::value_type) == sizeof(typename _V1::value_type))
+constexpr _V0 funnel_shift_left(const _V0& __high, const _V0& __low, const _V1& __s) {
+  return __ycxx::__detail::__simd_build<_V0>([&](int __i) { return std::funnel_shift_left(__high[__i], __low[__i], __s[__i]); });
+}
+template <__ycxx::__detail::__simd_vec_type _V0, __ycxx::__detail::__simd_vec_type _V1>
+  requires(__ycxx::__detail::__simd_unsigned_element<typename _V0::value_type> && integral<typename _V1::value_type> &&
+           _V0::size() == _V1::size() && sizeof(typename _V0::value_type) == sizeof(typename _V1::value_type))
+constexpr _V0 funnel_shift_right(const _V0& __high, const _V0& __low, const _V1& __s) {
+  return __ycxx::__detail::__simd_build<_V0>([&](int __i) { return std::funnel_shift_right(__high[__i], __low[__i], __s[__i]); });
+}
+template <__ycxx::__detail::__simd_vec_type _Vp, class _Sp>
+  requires(__ycxx::__detail::__simd_unsigned_element<typename _Vp::value_type> && integral<_Sp>)
+constexpr _Vp funnel_shift_left(const _Vp& __high, const _Vp& __low, _Sp __s) {
+  return __ycxx::__detail::__simd_build<_Vp>([&](int __i) { return std::funnel_shift_left(__high[__i], __low[__i], __s); });
+}
+template <__ycxx::__detail::__simd_vec_type _Vp, class _Sp>
+  requires(__ycxx::__detail::__simd_unsigned_element<typename _Vp::value_type> && integral<_Sp>)
+constexpr _Vp funnel_shift_right(const _Vp& __high, const _Vp& __low, _Sp __s) {
+  return __ycxx::__detail::__simd_build<_Vp>([&](int __i) { return std::funnel_shift_right(__high[__i], __low[__i], __s); });
+}
+#endif
 template <__ycxx::__detail::__simd_integral _V0, __ycxx::__detail::__simd_integral _V1>
   requires(__ycxx::__detail::__simd_unsigned_element<typename _V0::value_type> && _V0::size() == _V1::size() &&
            sizeof(typename _V0::value_type) == sizeof(typename _V1::value_type))

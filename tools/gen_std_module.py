@@ -107,8 +107,14 @@ def run(cmd, **kw):
 # The #if _YCXX_HAS_* regions of the headers: (file, line) -> the condition that declares it.
 
 COND = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)")
-HAS = re.compile(r"^\s*(!?)\s*(_YCXX_HAS_\w+)\s*(//.*)?$")
+HAS = re.compile(r"^\s*(!?)\s*(_YCXX_(?:HAS|PROPOSAL)_\w+)\s*(//.*)?$")
 _regions = {}
+
+
+def proposal_flags():
+    """-DYCXX_PROPOSAL_<P>=<R> flags for every opt-in proposal declared in include/ycxx/config.hpp (#83)."""
+    cfg = (INCLUDE / "ycxx" / "config.hpp").read_text()
+    return [f"-D{name}={rev}" for name, rev in re.findall(r"#\s*if\s+(YCXX_PROPOSAL_[A-Z0-9]+)\s*==\s*(\d+)", cfg)]
 
 
 def condition_at(path, line):
@@ -339,8 +345,8 @@ def tu(headers):
 def clang_dump(source, workdir):
     src = pathlib.Path(workdir) / "dump.cpp"
     src.write_text(source)
-    return run([str(HERE / "ycxx-cxx"), "clang", "-fsyntax-only", "-fno-color-diagnostics", "-Xclang", "-ast-dump",
-                str(src)], cwd=workdir)
+    return run([str(HERE / "ycxx-cxx"), "clang", *proposal_flags(), "-fsyntax-only", "-fno-color-diagnostics",
+                "-Xclang", "-ast-dump", str(src)], cwd=workdir)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -402,9 +408,10 @@ def gcc_probe(headers, workdir):
     # needs only the C library (fputs), so it is linked without libycxx: the generator runs before
     # the library is built (tools/test's policy stage). Only the static mode's link-time marker,
     # which every translation unit refers to (ycxx/config.hpp, DECISIONS §20.2), is defined here.
-    r = subprocess.run([str(HERE / "ycxx-cxx"), "gcc", "-freflection", "-fconstexpr-ops-limit=2147483647",
-                        "-fconstexpr-loop-limit=2147483647", "-include", str(work / "all.hpp"),
-                        "-c", str(work / "probe.cpp"), "-o", str(obj)], capture_output=True, text=True)
+    r = subprocess.run([str(HERE / "ycxx-cxx"), "gcc", *proposal_flags(), "-freflection",
+                        "-fconstexpr-ops-limit=2147483647", "-fconstexpr-loop-limit=2147483647",
+                        "-include", str(work / "all.hpp"), "-c", str(work / "probe.cpp"), "-o", str(obj)],
+                       capture_output=True, text=True)
     if r.returncode == 0:
         (work / "marker.c").write_text("const char __ycxx_linkage_static_v1 = 0;\n")
         r = subprocess.run([os.environ.get("YCXX_GCC", "gcc-16"), str(obj), str(work / "marker.c"), "-o", str(exe)],

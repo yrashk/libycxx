@@ -116,6 +116,8 @@ for path in sorted([p for p in ROOT.rglob("*") if p.is_file()] +
                           "or cfg::__compiler_* instead")
         if re.search(r"(?<![A-Z_])YCXX_SHARED\b", code):
             errors.append(f"{rel}:{n}: YCXX_SHARED is read only by ycxx/config.hpp (cfg::__shared elsewhere)")
+        if re.search(r"(?<![A-Z_])YCXX_PROPOSAL_[A-Z0-9_]+\b", code):
+            errors.append(f"{rel}:{n}: YCXX_PROPOSAL_* is read only by ycxx/config.hpp (_YCXX_PROPOSAL_* or cfg::__proposal_* elsewhere)")
 
 for e in errors:
     print(e)

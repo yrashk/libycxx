@@ -60,6 +60,18 @@
 #else
 #  define _YCXX_TRANSITIVE_INCLUDES 1
 #endif
+// Opt-in WG21 proposals (off by default, #83). Each switch is valued by paper revision; asking for
+// any revision other than the one libycxx implements is an error.
+#ifdef YCXX_PROPOSAL_P4010
+#  if YCXX_PROPOSAL_P4010 == 1
+#    define _YCXX_PROPOSAL_P4010 1
+#  else
+#    error "libycxx implements P4010R1 (pass -DYCXX_PROPOSAL_P4010=1)"
+#    define _YCXX_PROPOSAL_P4010 0
+#  endif
+#else
+#  define _YCXX_PROPOSAL_P4010 0
+#endif
 // YCXX_SHARED (1: shared mode, 0: static mode; DECISIONS §20): whether this translation unit is
 // built for libycxx's shared library or its static archives. The default is the installation's
 // (<ycxx/generated/linkage.hpp>, written by the build when it has a shared library only), else
@@ -535,6 +547,7 @@ inline constexpr bool __shared = YCXX_SHARED;
 // stops when it is not the project's <major>.<minor>.
 inline constexpr char __abi_version[] = "0.1";
 inline constexpr bool __reflection = _YCXX_HAS_REFLECTION;
+inline constexpr bool __proposal_p4010 = _YCXX_PROPOSAL_P4010;
 #if defined(__SIZEOF_INT128__)
 inline constexpr bool __has_int128 = true;
 #else

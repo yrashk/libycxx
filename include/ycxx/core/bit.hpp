@@ -139,6 +139,56 @@ template <__ycxx::__detail::__bit_unsigned _Tp>
   return static_cast<_Tp>((__x >> r) | (__x << (n - r)));
 }
 
+#if _YCXX_PROPOSAL_P4010
+// [bit.funnel] (P4010R1)
+template <__ycxx::__detail::__bit_unsigned _Tp, class _Sp>
+  requires is_integral_v<_Sp>
+[[nodiscard]] constexpr _Tp funnel_shift_left(_Tp __high, _Tp __low, _Sp __s) {
+  constexpr unsigned __n = static_cast<unsigned>(__ycxx::__detail::__bit_digits<_Tp>);
+  using _Cp = remove_cv_t<_Sp>;
+  bool __in_range = true;
+  if constexpr (is_signed_v<_Cp>) {
+    if (__s < 0)
+      __in_range = false;
+  }
+  if (__in_range) {
+    if constexpr (is_same_v<_Cp, bool>)
+      __in_range = static_cast<unsigned>(__s) < __n;
+    else
+      __in_range = static_cast<make_unsigned_t<_Cp>>(__s) < __n;
+  }
+  __ycxx::__detail::__precondition(__in_range, "std::funnel_shift_left: shift count out of range [0, digits)");
+  const unsigned __r = static_cast<unsigned>(__s);
+  if (__r == 0)
+    return __high;
+  using _Wp = conditional_t<sizeof(_Tp) < sizeof(unsigned) && __ycxx::__detail::__bitint_width<_Tp> == 0, unsigned, _Tp>;
+  return static_cast<_Tp>((static_cast<_Wp>(__high) << __r) | (static_cast<_Wp>(__low) >> (__n - __r)));
+}
+template <__ycxx::__detail::__bit_unsigned _Tp, class _Sp>
+  requires is_integral_v<_Sp>
+[[nodiscard]] constexpr _Tp funnel_shift_right(_Tp __high, _Tp __low, _Sp __s) {
+  constexpr unsigned __n = static_cast<unsigned>(__ycxx::__detail::__bit_digits<_Tp>);
+  using _Cp = remove_cv_t<_Sp>;
+  bool __in_range = true;
+  if constexpr (is_signed_v<_Cp>) {
+    if (__s < 0)
+      __in_range = false;
+  }
+  if (__in_range) {
+    if constexpr (is_same_v<_Cp, bool>)
+      __in_range = static_cast<unsigned>(__s) < __n;
+    else
+      __in_range = static_cast<make_unsigned_t<_Cp>>(__s) < __n;
+  }
+  __ycxx::__detail::__precondition(__in_range, "std::funnel_shift_right: shift count out of range [0, digits)");
+  const unsigned __r = static_cast<unsigned>(__s);
+  if (__r == 0)
+    return __low;
+  using _Wp = conditional_t<sizeof(_Tp) < sizeof(unsigned) && __ycxx::__detail::__bitint_width<_Tp> == 0, unsigned, _Tp>;
+  return static_cast<_Tp>((static_cast<_Wp>(__low) >> __r) | (static_cast<_Wp>(__high) << (__n - __r)));
+}
+#endif
+
 }} // namespace std
 
 namespace [[__gnu__::__visibility__(_YCXX_VISIBILITY)]] __ycxx { namespace __detail {

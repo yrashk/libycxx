@@ -336,6 +336,48 @@ for c in $compilers; do
       bad $c "modules ($how): configure/build (see $log)"
     fi
   done
+  # Embedded add_subdirectory consumer with consumer-specific compile flags (#54): verifies the
+  # native implementation-module graph (direct executable, intermediate static/object libraries,
+  # shared library, module plugin) avoids a synthetic-BMI cycle, preserves archive rescan order
+  # and module initializers, and retains the lowered YCXX_SOURCE_MODULES=OFF control.
+  b=$d/embedded-modules-native
+  if x cmake -S "$repo/tests/cmake/embedded-modules" -B "$b" $gen -DLIBYCXX_SOURCE_DIR="$repo" \
+       -DYCXX_MODULES=ON -DYCXX_SOURCE_MODULES=AUTO &&
+     x cmake --build "$b"; then
+    if grep -q 'libycxx-modules\.a' "$b/libycxx/ycxx-static-module-archive"; then
+      ok $c "embedded modules (native): recorded libycxx-modules.a provider"
+    else
+      bad $c "embedded modules (native): missing libycxx-modules.a in ycxx-static-module-archive"
+    fi
+    emb_ok=1
+    for app in direct_app via_static_app via_obj_app via_shared_app; do
+      if ! x "$b/$app"; then
+        bad $c "embedded modules (native): $app failed (see $log)"
+        emb_ok=0
+      fi
+      if links_toolchain_cxx "$b/$app"; then
+        bad $c "embedded modules (native): $app links the toolchain's C++ library"
+        emb_ok=0
+      fi
+      check_exports $c "embedded modules ($app)" "$b/$app"
+    done
+    [ "$emb_ok" = 1 ] && ok $c "embedded modules (native): direct, static, object, shared, and plugin targets build and run"
+    discard_ci_build "$b"
+  else
+    bad $c "embedded modules (native): configure/build (see $log)"
+  fi
+  b=$d/embedded-modules-lowered
+  if x cmake -S "$repo/tests/cmake/embedded-modules" -B "$b" $gen -DLIBYCXX_SOURCE_DIR="$repo" \
+       -DYCXX_MODULES=ON -DYCXX_SOURCE_MODULES=OFF; then
+    if ! grep -q '[^[:space:]]' "$b/libycxx/ycxx-static-module-archive"; then
+      ok $c "embedded modules (lowered): configures cleanly with empty static module provider"
+    else
+      bad $c "embedded modules (lowered): unexpected provider in ycxx-static-module-archive"
+    fi
+    discard_ci_build "$b"
+  else
+    bad $c "embedded modules (lowered): configure failed (see $log)"
+  fi
   # YCXX_MODULES_REFLECTION: GCC builds std with -freflection and gives it to the importers, so
   # tests/cmake/modules-reflection (std::meta through `import std;`, no flag of its own) builds
   # and runs, from a package installed with the option and with add_subdirectory; Clang (no

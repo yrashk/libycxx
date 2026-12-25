@@ -68,6 +68,20 @@ foreach(_ycxx_t ycxx::static ycxx::shared)
                  "$<$<AND:$<LINK_LANGUAGE:CXX>,$<CXX_COMPILER_ID:Clang>>:--gcc-install-dir=${_ycxx_gcc_dir}>")
   endif()
 endforeach()
+if(TARGET ycxx::modules AND libycxx_BUILT_STATIC AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+   CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND _ycxx_gcc_dir AND IS_DIRECTORY "${_ycxx_gcc_dir}" AND
+   NOT CMAKE_CXX_FLAGS MATCHES "--gcc-install-dir=")
+  get_target_property(_ycxx_opts ycxx::modules INTERFACE_COMPILE_OPTIONS)
+  if(NOT "${_ycxx_opts}" MATCHES "--gcc-install-dir=")
+    set_property(TARGET ycxx::modules APPEND PROPERTY INTERFACE_COMPILE_OPTIONS
+                 "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:--gcc-install-dir=${_ycxx_gcc_dir}>")
+  endif()
+  get_target_property(_ycxx_opts ycxx::modules IMPORTED_CXX_MODULES_COMPILE_OPTIONS)
+  if(NOT "${_ycxx_opts}" MATCHES "--gcc-install-dir=")
+    set_property(TARGET ycxx::modules APPEND PROPERTY IMPORTED_CXX_MODULES_COMPILE_OPTIONS
+                 "--gcc-install-dir=${_ycxx_gcc_dir}")
+  endif()
+endif()
 unset(_ycxx_t)
 unset(_ycxx_gcc_dir)
 unset(_ycxx_opts)

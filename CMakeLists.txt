@@ -955,7 +955,31 @@ function(_ycxx_modules_target target output export linkage)
   # the module need it too (cxx_std_23: CMake 3.28 does not know C++26 for these compilers);
   # ycxx::headers' own -std=c++26 comes later on the command line and wins.
   target_compile_features(${target} PUBLIC cxx_std_23)
-  target_link_libraries(${target} PUBLIC ycxx_${linkage})
+  if(linkage STREQUAL "static")
+    # Static implementation units in ycxx (such as src/hosted/parallel_scheduler.cppm) can import
+    # std from ycxx_modules, adding a private edge ycxx -> ycxx_modules. Linking ycxx_static
+    # unconditionally from ycxx_modules puts any CMake-synthesized BMI INTERFACE_LIBRARY node
+    # (ycxx_modules@synth_0) into the cycle ycxx -> ycxx_modules@synth_0 -> ycxx_static -> ycxx,
+    # which CMake rejects (#54). Give ycxx_modules its compile requirements directly and pull in
+    # ycxx_static only when a final binary links (EXECUTABLE, SHARED_LIBRARY, MODULE_LIBRARY).
+    set_target_properties(${target} PROPERTIES INTERFACE_YCXX_LINKAGE static
+                          COMPATIBLE_INTERFACE_STRING YCXX_LINKAGE)
+    target_link_libraries(${target} PUBLIC ycxx_headers)
+    target_link_libraries(${target} INTERFACE
+      $<LINK_ONLY:$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,MODULE_LIBRARY>>:$<BUILD_INTERFACE:ycxx_static>$<INSTALL_INTERFACE:ycxx::static>>>)
+    if(NOT YCXX_EXCEPTIONS)
+      target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    endif()
+    if(YCXX_SANITIZE MATCHES "undefined")
+      target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-sanitize=vptr>)
+    endif()
+    if(YCXX_GCC_INSTALL_DIR)
+      target_compile_options(${target} PUBLIC
+        $<BUILD_INTERFACE:$<$<COMPILE_LANG_AND_ID:CXX,Clang>:--gcc-install-dir=${YCXX_GCC_INSTALL_DIR}>>)
+    endif()
+  else()
+    target_link_libraries(${target} PUBLIC ycxx_${linkage})
+  endif()
   # The installed package's consumers compile the interface units with the flags CMake exports
   # from this target's own properties (IMPORTED_CXX_MODULES_*); CMake 3.28 does not add those of
   # its link dependencies (ycxx::headers) there, so the headers' flags are repeated here. The

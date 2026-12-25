@@ -67,6 +67,7 @@
 #    define _YCXX_PROPOSAL_P4010 1
 #  else
 #    error "libycxx implements P4010R1 (pass -DYCXX_PROPOSAL_P4010=1)"
+#    define _YCXX_PROPOSAL_P4010 0
 #  endif
 #else
 #  define _YCXX_PROPOSAL_P4010 0

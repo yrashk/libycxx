@@ -1,6 +1,7 @@
 // FLAGS: -DYCXX_PROPOSAL_P4010=1
 // [simd.syn], [simd.bit] (P4010R1): std::simd::funnel_shift_left and std::simd::funnel_shift_right.
 #include <bit>
+#include <concepts>
 #include <cstdint>
 #include <limits>
 #include <simd>

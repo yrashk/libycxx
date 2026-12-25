@@ -1,6 +1,7 @@
 // FLAGS: -DYCXX_PROPOSAL_P4010=1
 // [bit.syn], [bit.funnel] (P4010R1): std::funnel_shift_left and std::funnel_shift_right.
 #include <bit>
+#include <concepts>
 #include <cstdint>
 #include <limits>
 #include <type_traits>

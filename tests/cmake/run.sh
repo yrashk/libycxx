@@ -351,7 +351,7 @@ for c in $compilers; do
     fi
     emb_ok=1
     for app in direct_app via_static_app via_obj_app via_shared_app; do
-      if ! run_demo "$b/$app" "$log"; then
+      if ! x "$b/$app"; then
         bad $c "embedded modules (native): $app failed (see $log)"
         emb_ok=0
       fi

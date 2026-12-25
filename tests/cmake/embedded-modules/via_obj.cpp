@@ -1,3 +1,3 @@
-int mid_obj_value();
+[[gnu::visibility("hidden")]] int mid_obj_value();
 
-int main() { return mid_obj_value() == 7 ? 0 : 1; }
+int main() { return mid_obj_value() == 16 ? 0 : 1; }

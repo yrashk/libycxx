@@ -274,7 +274,8 @@ struct __ts_bulk_fn {
   std::size_t __shape;
   void operator()(std::size_t i) const noexcept {
     const std::size_t b = i * chunk;
-    r->execute(b, b + chunk < __shape ? b + chunk : __shape);
+    const std::size_t __rem = __shape - b;
+    r->execute(b, chunk < __rem ? b + chunk : __shape);
   }
 };
 }}} // namespace __ycxx::__detail::__exec
@@ -307,8 +308,12 @@ public:
   }
   void schedule_bulk_chunked(size_t __shape, parallel_scheduler_replacement::bulk_item_receiver_proxy& r, span<byte> s) noexcept override {
     // chunk_size: at most 64 chunks (the scheduler behind is unknown).
-    const size_t chunk = __shape == 0 ? 1 : (__shape + 63) / 64;
-    __run_bulk((__shape + chunk - 1) / chunk, chunk, __shape, r, s);
+    if (__shape == 0) {
+      __run_bulk(0, 1, 0, r, s);
+      return;
+    }
+    const size_t chunk = (__shape - 1) / 64 + 1;
+    __run_bulk((__shape - 1) / chunk + 1, chunk, __shape, r, s);
   }
   void schedule_bulk_unchunked(size_t __shape, parallel_scheduler_replacement::bulk_item_receiver_proxy& r, span<byte> s) noexcept override {
     __run_bulk(__shape, 1, __shape, r, s);

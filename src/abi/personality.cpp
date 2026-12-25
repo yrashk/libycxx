@@ -289,12 +289,15 @@ scan_result scan(_Unwind_Action actions, bool native, _Unwind_Exception* __ue, _
       if (filter > 0) {
         const std::type_info* t = type_entry(h, filter, b);
         void* adjusted = __obj;
-        // A forced unwind (thread cancellation, pthread_exit) runs cleanups but no handler of
-        // its own choosing. Clang folds a frame's cleanups into its catch(...) landing pad and
-        // records no separate cleanup action, so catch(...) counts as a cleanup: the landing
-        // pad runs (entering catch(...), which must rethrow, as with GCC's code).
-        if (t == nullptr && (actions & _UA_FORCE_UNWIND))
-          has_cleanup = true;
+        // A forced unwind (thread cancellation, pthread_exit) runs cleanups and catch(...)
+        // handlers (which must rethrow; [ABI-EH] 1.6.4), never typed catch handlers. Preserve
+        // catch(...)'s filter as the switch value so landing pads that dispatch on selector
+        // enter the catch-all clause instead of skipping it with selector 0.
+        if (t == nullptr && (actions & _UA_FORCE_UNWIND)) {
+          r.kind = found::cleanup;
+          r.switch_value = filter;
+          return r;
+        }
         if (!(actions & _UA_FORCE_UNWIND) &&
             (t == nullptr || (native && __catch_matches(t, __thrown, &adjusted)))) {
           r.kind = found::__handler;
@@ -380,7 +383,7 @@ extern "C" _Unwind_Reason_Code __ycxx_abi_personality(int version, _Unwind_Actio
   case found::terminate:
     __terminate_for(__ue);
   case found::cleanup:
-    return install(__ctx, __ue, 0, r.landing_pad);
+    return install(__ctx, __ue, r.switch_value, r.landing_pad);
   case found::__handler:
     if (actions & _UA_HANDLER_FRAME)
       return install(__ctx, __ue, r.switch_value, r.landing_pad); // a foreign exception's handler

@@ -206,9 +206,14 @@ public:
     return npos;
   }
   constexpr size_type find(__charT c, size_type __pos = 0) const noexcept {
-    if (__pos >= __size_)
+    const size_type __sz = __size_;
+    if !consteval {
+      if (__sz > max_size())
+        __builtin_unreachable();
+    }
+    if (__pos >= __sz)
       return npos;
-    const __charT* p = __traits::find(__data_ + __pos, __size_ - __pos, c);
+    const __charT* p = __traits::find(__data_ + __pos, __sz - __pos, c);
     return p ? static_cast<size_type>(p - __data_) : npos;
   }
   constexpr size_type find(const __charT* s, size_type __pos, size_type n) const {

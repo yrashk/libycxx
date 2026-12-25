@@ -966,7 +966,7 @@ function(_ycxx_modules_target target output export linkage)
                           COMPATIBLE_INTERFACE_STRING YCXX_LINKAGE)
     target_link_libraries(${target} PUBLIC ycxx_headers)
     target_link_libraries(${target} INTERFACE
-      $<LINK_ONLY:$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,MODULE_LIBRARY>>:ycxx_static>>)
+      $<LINK_ONLY:$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,MODULE_LIBRARY>>:$<BUILD_INTERFACE:ycxx_static>$<INSTALL_INTERFACE:ycxx::static>>>)
     if(NOT YCXX_EXCEPTIONS)
       target_compile_options(${target} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
     endif()

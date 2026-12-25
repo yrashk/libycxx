@@ -92,30 +92,24 @@ struct wait_receiver {
   Env env{};
 
   void set_value() && noexcept {
-    {
-      std::lock_guard l(st->m);
-      ++st->value_calls;
-      st->completion_tid = tt::get_id();
-      st->done = true;
-    }
+    std::lock_guard l(st->m);
+    ++st->value_calls;
+    st->completion_tid = tt::get_id();
+    st->done = true;
     st->cv.notify_one();
   }
   void set_error(std::exception_ptr) && noexcept {
-    {
-      std::lock_guard l(st->m);
-      ++st->error_calls;
-      st->completion_tid = tt::get_id();
-      st->done = true;
-    }
+    std::lock_guard l(st->m);
+    ++st->error_calls;
+    st->completion_tid = tt::get_id();
+    st->done = true;
     st->cv.notify_one();
   }
   void set_stopped() && noexcept {
-    {
-      std::lock_guard l(st->m);
-      ++st->stopped_calls;
-      st->completion_tid = tt::get_id();
-      st->done = true;
-    }
+    std::lock_guard l(st->m);
+    ++st->stopped_calls;
+    st->completion_tid = tt::get_id();
+    st->done = true;
     st->cv.notify_one();
   }
   const Env& get_env() const noexcept { return env; }

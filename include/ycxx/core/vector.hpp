@@ -374,7 +374,7 @@ private:
     if (n != 0) {
       if (__first_ + __off == __last_) {
         __append_counted(static_cast<_It&&>(first), static_cast<_Sent&&>(last), n);
-      } else if (n <= __spare()) {
+      } else if (__last_ != __cap_ && n <= __spare()) {
         // In place, as insert(position, n, x): the elements after the position move back by n
         // (the last of them into the spare storage), then the new ones are assigned into the
         // gap in order. [first, last) is not in *this ([sequence.reqmts] insert, insert_range).
@@ -424,7 +424,9 @@ private:
   // insert_counted at the end: nothing moves, so T need not be move-assignable (append_range).
   template <class _It, class _Sent>
   constexpr void __append_counted(_It first, _Sent last, size_type n) {
-    if (n <= __spare())
+    if (n == 0)
+      return;
+    if (__last_ != __cap_ && n <= __spare())
       __last_ = __construct_from(__last_, static_cast<_It&&>(first), static_cast<_Sent&&>(last), n);
     else
       __realloc_insert(size(), n, __grow_to(n),

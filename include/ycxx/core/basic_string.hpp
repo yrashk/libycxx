@@ -93,6 +93,21 @@ private:
   // ---- representation helpers ----
   constexpr bool __is_long() const noexcept { return __ptr_ != __buf_; }
   constexpr size_type __cap() const noexcept { return __is_long() ? __cap_ : __sso_cap; }
+  static constexpr size_type __max_diff_size() noexcept {
+    const auto __diff_max = static_cast<make_unsigned_t<difference_type>>(numeric_limits<difference_type>::max()) /
+                            sizeof(__charT);
+    const size_type __by_diff = __diff_max < numeric_limits<size_type>::max() ? static_cast<size_type>(__diff_max)
+                                                                              : numeric_limits<size_type>::max();
+    return __by_diff - 1;
+  }
+  constexpr size_type __bounded_size() const noexcept {
+    const size_type __sz = __size_;
+    if !consteval {
+      if (__sz > __max_diff_size())
+        __builtin_unreachable();
+    }
+    return __sz;
+  }
 
   // Makes buf_ the active union member (ending cap_'s lifetime) and points ptr_ at it. During
   // constant evaluation every element is initialized: a constant-initialized string must not
@@ -289,7 +304,7 @@ private:
   // Replaces [pos, pos + n1) with [s, s + n2); pos <= size_, n1 <= size_ - pos. The source may
   // lie inside *this. Strong guarantee: everything that can throw happens before any change.
   constexpr basic_string& __replace_impl(size_type __pos, size_type __n1, const __charT* s, size_type __n2) {
-    const size_type __sz = __size_;
+    const size_type __sz = __bounded_size();
     if (__n2 > __n1 && __n2 - __n1 > max_size() - __sz)
       __ycxx::__detail::__throw_length_error("std::basic_string: length exceeds max_size()");
     const size_type __new_size = __sz - __n1 + __n2;
@@ -340,7 +355,7 @@ private:
 
   // Replaces [pos, pos + n1) with n2 copies of c (same preconditions as replace_impl).
   constexpr basic_string& __replace_fill(size_type __pos, size_type __n1, size_type __n2, __charT c) {
-    const size_type __sz = __size_;
+    const size_type __sz = __bounded_size();
     if (__n2 > __n1 && __n2 - __n1 > max_size() - __sz)
       __ycxx::__detail::__throw_length_error("std::basic_string: length exceeds max_size()");
     const size_type __new_size = __sz - __n1 + __n2;
@@ -589,16 +604,13 @@ public:
   constexpr const_reverse_iterator crend() const noexcept { return rend(); }
 
   // ---- [string.capacity] ----
-  constexpr size_type size() const noexcept { return __size_; }
-  constexpr size_type length() const noexcept { return __size_; }
+  constexpr size_type size() const noexcept { return __bounded_size(); }
+  constexpr size_type length() const noexcept { return __bounded_size(); }
   constexpr size_type max_size() const noexcept {
     // One element of every allocation holds the terminator; pointer differences over the string
     // must be representable, and no object is larger than PTRDIFF_MAX bytes.
     const size_type __by_alloc = __alloc_traits::max_size(__alloc_);
-    const auto __diff_max = static_cast<make_unsigned_t<difference_type>>(numeric_limits<difference_type>::max()) /
-                          sizeof(__charT);
-    const size_type __by_diff = __diff_max < numeric_limits<size_type>::max() ? static_cast<size_type>(__diff_max)
-                                                                          : numeric_limits<size_type>::max();
+    const size_type __by_diff = __max_diff_size() + 1;
     return (__by_alloc < __by_diff ? __by_alloc : __by_diff) - 1;
   }
   constexpr void resize(size_type n, __charT c) {
@@ -1070,7 +1082,7 @@ public:
   constexpr const __charT* c_str() const noexcept { return __ptr_; }
   constexpr const __charT* data() const noexcept { return __ptr_; }
   constexpr __charT* data() noexcept { return __ptr_; }
-  constexpr operator basic_string_view<__charT, __traits>() const noexcept { return __sv_type(__ptr_, __size_); }
+  constexpr operator basic_string_view<__charT, __traits>() const noexcept { return __sv_type(__ptr_, __bounded_size()); }
   constexpr allocator_type get_allocator() const noexcept { return __alloc_; }
 
   // ---- [string.find] ----

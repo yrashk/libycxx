@@ -147,7 +147,8 @@ class thread_pool_backend final : public psr::parallel_scheduler_backend {
       __atomic_store_n(&__it->__stopped, true, __ATOMIC_RELEASE);
     } else if (!__atomic_load_n(&__it->__stopped, __ATOMIC_ACQUIRE)) {
       const std::size_t b = i * __it->chunk;
-      const std::size_t e = b + __it->chunk < __it->n ? b + __it->chunk : __it->n;
+      const std::size_t __rem = __it->n - b;
+      const std::size_t e = __it->chunk < __rem ? b + __it->chunk : __it->n;
       __it->r->execute(b, e);
     }
     // The item is only read before the increment: once another worker's increment is the last,
@@ -166,10 +167,9 @@ class thread_pool_backend final : public psr::parallel_scheduler_backend {
   }
   void schedule_bulk(std::size_t n, std::size_t chunk, psr::bulk_item_receiver_proxy& r, std::span<std::byte> s) noexcept {
     if (n == 0) {
-      if (stop_requested(r))
-        r.set_stopped();
-      else
-        r.set_value();
+      // [exec.parschedrepl.psb]: set_value still runs on an execution agent of *this, with no
+      // execute calls.
+      schedule(r, s);
       return;
     }
     bool __heap;
@@ -182,7 +182,7 @@ class thread_pool_backend final : public psr::parallel_scheduler_backend {
     __it->r = &r;
     __it->n = n;
     __it->chunk = chunk;
-    __it->__chunks = (n + chunk - 1) / chunk;
+    __it->__chunks = (n - 1) / chunk + 1;
     __it->__heap = __heap;
     push(__it);
   }

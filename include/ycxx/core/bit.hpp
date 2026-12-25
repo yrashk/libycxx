@@ -152,8 +152,10 @@ template <__ycxx::__detail::__bit_unsigned _Tp, class _Sp>
       __in_range = false;
   }
   if (__in_range) {
-    using _USp = conditional_t<is_same_v<_Cp, bool>, unsigned, make_unsigned_t<_Cp>>;
-    __in_range = static_cast<_USp>(__s) < __n;
+    if constexpr (is_same_v<_Cp, bool>)
+      __in_range = static_cast<unsigned>(__s) < __n;
+    else
+      __in_range = static_cast<make_unsigned_t<_Cp>>(__s) < __n;
   }
   __ycxx::__detail::__precondition(__in_range, "std::funnel_shift_left: shift count out of range [0, digits)");
   const unsigned __r = static_cast<unsigned>(__s);
@@ -173,8 +175,10 @@ template <__ycxx::__detail::__bit_unsigned _Tp, class _Sp>
       __in_range = false;
   }
   if (__in_range) {
-    using _USp = conditional_t<is_same_v<_Cp, bool>, unsigned, make_unsigned_t<_Cp>>;
-    __in_range = static_cast<_USp>(__s) < __n;
+    if constexpr (is_same_v<_Cp, bool>)
+      __in_range = static_cast<unsigned>(__s) < __n;
+    else
+      __in_range = static_cast<make_unsigned_t<_Cp>>(__s) < __n;
   }
   __ycxx::__detail::__precondition(__in_range, "std::funnel_shift_right: shift count out of range [0, digits)");
   const unsigned __r = static_cast<unsigned>(__s);

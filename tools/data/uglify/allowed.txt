@@ -117,6 +117,7 @@ YCXX_PAL_NOEXCEPT YCXX_PAL_NORETURN                                        # whi
                                                                            # (<ycxx/pal.h>, DECISIONS §18)
 YCXX_PAL YCXX_HOSTED_LAYERS ycxx_add_hosted_layer                          # their CMake interface
 re:YCXX_PAL_[A-Z0-9_]+_PROVIDER
+re:YCXX_PROPOSAL_P[0-9]+                                                   # opt-in WG21 proposals (#83)
 
 [src-platform]
 # The C library's, the unwinder's and the system's names that the runtime's sources (src/) use,

@@ -3474,6 +3474,17 @@ export namespace std {
 } // namespace std
 #endif
 
+#if _YCXX_PROPOSAL_P4010
+export namespace std {
+  using std::funnel_shift_left;
+  using std::funnel_shift_right;
+  namespace simd {
+    using std::simd::funnel_shift_left;
+    using std::simd::funnel_shift_right;
+  }
+} // namespace std
+#endif
+
 // [new.delete]: the replaceable allocation and deallocation functions ([std.modules]/2).
 export using ::operator new;
 export using ::operator new[];

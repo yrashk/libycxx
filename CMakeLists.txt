@@ -106,6 +106,20 @@ target_compile_options(ycxx_headers INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-nostdin
 # warning says nothing about the program, so users of the package do not get it.
 target_compile_options(ycxx_headers INTERFACE
   $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:GNU>>:-Wno-attributes>)
+set(YCXX_PROPOSALS "" CACHE STRING
+    "Opt-in WG21 proposals (semicolon-separated paper revisions, e.g. p4010r1; #83)")
+set(_ycxx_proposal_defs "")
+foreach(_p IN LISTS YCXX_PROPOSALS)
+  string(TOUPPER "${_p}" _p_upper)
+  if(_p_upper MATCHES "^(P[0-9]+)R([0-9]+)$")
+    list(APPEND _ycxx_proposal_defs "YCXX_PROPOSAL_${CMAKE_MATCH_1}=${CMAKE_MATCH_2}")
+  else()
+    message(FATAL_ERROR "libycxx: YCXX_PROPOSALS: invalid proposal revision '${_p}' (expected e.g. p4010r1)")
+  endif()
+endforeach()
+if(_ycxx_proposal_defs)
+  target_compile_definitions(ycxx_headers INTERFACE ${_ycxx_proposal_defs})
+endif()
 
 # The hosted layers (cmake/ycxx-hosted-layers.cmake): _ycxx_layers is the selected set; with
 # YCXX_PAL=wasi or YCXX_PAL=none, <ycxx/generated/hosted_layers.hpp> records it for ycxx/config.hpp.
@@ -981,6 +995,9 @@ function(_ycxx_modules_target target output export linkage)
   # only (GCC warns about -freflection on a C source).
   if(YCXX_MODULES_REFLECTION)
     target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-freflection>)
+  endif()
+  if(_ycxx_proposal_defs)
+    target_compile_definitions(${target} PRIVATE ${_ycxx_proposal_defs})
   endif()
 endfunction()
 set(_ycxx_modules_targets "")
